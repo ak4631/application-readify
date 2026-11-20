@@ -1,7 +1,7 @@
+import Text from '../components/BrandText';
 import React, { useRef, useState } from 'react';
 import {
   View,
-  Text,
   Image,
   StyleSheet,
   Dimensions,
@@ -163,7 +163,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     activeIndicator: {
       width: 24,
-      backgroundColor: colors.secondary,
+      backgroundColor: colors.primary,
     },
     buttonRow: {
       flexDirection: 'row',
@@ -176,10 +176,10 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.subText,
     },
     nextButton: {
-      backgroundColor: colors.secondary,
+      backgroundColor: colors.primary,
       paddingHorizontal: 28,
       paddingVertical: 14,
-      borderRadius: 14,
+      borderRadius: 8,
     },
     nextButtonText: {
       color: colors.onPrimary,

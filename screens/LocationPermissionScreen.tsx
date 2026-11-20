@@ -1,3 +1,5 @@
+import { Fonts } from '../constants/typography';
+import Text from '../components/BrandText';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -6,7 +8,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   TouchableOpacity,
   View,
@@ -17,7 +18,7 @@ import {
   useNavigation,
   useRoute,
 } from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from '../components/AppIcon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import ScreenHeader from '../components/ScreenHeader';
 import { useAuth } from '../context/AuthContext';
@@ -198,7 +199,7 @@ export default function LocationPermissionScreen() {
             <Icon name="search-outline" size={22} color={colors.subText} />
             <TextInput
               accessibilityLabel="Search locality or address"
-              style={styles.input}
+              style={[{ fontFamily: Fonts.body[400] }, styles.input]}
               placeholder="Search locality, landmark or city"
               placeholderTextColor={colors.placeholder}
               value={query}
@@ -227,7 +228,7 @@ export default function LocationPermissionScreen() {
             style={styles.gps}
             onPress={useGps}
           >
-            <Icon name="locate-outline" size={24} color={colors.primary} />
+            <Icon name="locate-outline" size={24} color={colors.primaryText} />
             <View style={styles.copy}>
               <Text style={styles.gpsTitle}>
                 {saved?.source === 'manual'
@@ -239,9 +240,9 @@ export default function LocationPermissionScreen() {
               </Text>
             </View>
             {busy ? (
-              <ActivityIndicator color={colors.primary} />
+              <ActivityIndicator color={colors.primaryText} />
             ) : (
-              <Icon name="chevron-forward" size={20} color={colors.primary} />
+              <Icon name="chevron-forward" size={20} color={colors.primaryText} />
             )}
           </TouchableOpacity>
           <TouchableOpacity
@@ -256,14 +257,14 @@ export default function LocationPermissionScreen() {
                   })
             }
           >
-            <Icon name="map-outline" size={24} color={colors.primary} />
+            <Icon name="map-outline" size={24} color={colors.primaryText} />
             <View style={styles.copy}>
               <Text style={styles.gpsTitle}>View map</Text>
               <Text style={styles.hint}>
                 Explore spaces around your selected area
               </Text>
             </View>
-            <Icon name="chevron-forward" size={20} color={colors.primary} />
+            <Icon name="chevron-forward" size={20} color={colors.primaryText} />
           </TouchableOpacity>
           {!!error && (
             <Text accessibilityRole="alert" style={styles.error}>
@@ -277,7 +278,7 @@ export default function LocationPermissionScreen() {
               onPress={() =>
                 Linking.openSettings().catch(() =>
                   setError(
-                    'Open your phone settings and enable location for Vriddhora.',
+                    'Open your phone settings and enable location for ZEROTHAM.',
                   ),
                 )
               }
@@ -320,7 +321,7 @@ export default function LocationPermissionScreen() {
             </TouchableOpacity>
           )}
           {searching && (
-            <ActivityIndicator style={styles.loader} color={colors.primary} />
+            <ActivityIndicator style={styles.loader} color={colors.primaryText} />
           )}
           {results.length > 0 && (
             <Text style={styles.section}>SUGGESTED LOCALITIES & ADDRESSES</Text>
@@ -333,7 +334,7 @@ export default function LocationPermissionScreen() {
               style={styles.result}
               onPress={() => select(result)}
             >
-              <Icon name="location-outline" size={22} color={colors.primary} />
+              <Icon name="location-outline" size={22} color={colors.primaryText} />
               <Text style={styles.resultText}>{result.label}</Text>
               <Icon name="chevron-forward" size={18} color={colors.subText} />
             </TouchableOpacity>
@@ -413,7 +414,7 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: 16,
     },
     copy: { flex: 1, gap: 6 },
-    gpsTitle: { fontSize: 15, fontWeight: '700', color: colors.primary },
+    gpsTitle: { fontSize: 15, fontWeight: '700', color: colors.primaryText },
     hint: { fontSize: 12, color: colors.subText, lineHeight: 18 },
     error: { color: colors.danger, fontSize: 13, lineHeight: 20 },
     settings: { minHeight: 48, justifyContent: 'center' },

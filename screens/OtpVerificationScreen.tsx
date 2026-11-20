@@ -1,3 +1,4 @@
+import Text from '../components/BrandText';
 import { useAppAlert } from '../context/DialogContext';
 import BrandMark from '../components/BrandMark';
 import React, { useState } from 'react';
@@ -5,7 +6,6 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
@@ -172,7 +172,7 @@ const createStyles = (colors: ThemeColors) =>
     verifyButton: {
       width: '100%',
       height: 56,
-      backgroundColor: colors.secondary,
+      backgroundColor: colors.primary,
       borderRadius: Radius.md,
       justifyContent: 'center',
       alignItems: 'center',

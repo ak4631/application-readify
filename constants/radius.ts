@@ -1,7 +1,7 @@
 export const Radius = {
   sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 24,
+  md: 8,
+  lg: 11,
+  xl: 16,
   full: 999,
 };

@@ -10,6 +10,7 @@ export type PurchaseInput =
       date: string;
       startTime?: string;
       days?: number;
+      hours?: number;
     }
   | { kind: 'extension'; targetId: string; planId: string; hours: number };
 export type CheckoutOrder = {
@@ -17,6 +18,8 @@ export type CheckoutOrder = {
   status: string;
   amountPaise: number;
   checkoutUrl: string;
+  paymentMethod?: 'ONLINE' | 'OFFLINE';
+  expiresAt?: string;
   // Present when the server has a Razorpay order; drives in-app checkout.
   razorpay?: { keyId: string; orderId: string; verifyToken: string } | null;
 };
@@ -39,7 +42,7 @@ export function newCheckoutKey() {
   });
 }
 
-async function customerRequest<T>(
+export async function customerRequest<T>(
   path: string,
   method: string,
   body?: unknown,
@@ -68,17 +71,19 @@ async function customerRequest<T>(
 export async function prepareCheckout(
   input: PurchaseInput,
   idempotencyKey: string,
+  paymentMethod: 'ONLINE' | 'OFFLINE' = 'ONLINE',
 ) {
   const { data } = await supabase.auth.getSession();
   if (!data.session) throw new Error('Please sign in again.');
   const storageKey = `vriddhora:checkout:${
     data.session.user?.id ?? 'customer'
-  }:${JSON.stringify(input)}`;
+  }:${paymentMethod}:${JSON.stringify(input)}`;
   const previous = await AsyncStorage.getItem(storageKey);
   let key = previous ?? idempotencyKey;
   await AsyncStorage.setItem(storageKey, key);
   let result = await customerRequest<CheckoutOrder>('checkout', 'POST', {
     ...input,
+    paymentMethod,
     idempotencyKey: key,
   });
   if (['EXPIRED', 'CANCELLED', 'REFUNDED'].includes(result.status)) {
@@ -86,6 +91,7 @@ export async function prepareCheckout(
     await AsyncStorage.setItem(storageKey, key);
     result = await customerRequest<CheckoutOrder>('checkout', 'POST', {
       ...input,
+      paymentMethod,
       idempotencyKey: key,
     });
   }
@@ -122,3 +128,11 @@ export const fetchCheckoutStatus = (id: string) =>
   customerRequest<CheckoutStatus>(`orders/${encodeURIComponent(id)}`, 'GET');
 export const cancelPurchase = (targetId: string) =>
   customerRequest(`orders/${encodeURIComponent(targetId)}`, 'DELETE');
+
+export type PaymentMethods = {
+  onlineEnabled: boolean;
+  offlineEnabled: boolean;
+  offlineHoldHours: number;
+};
+export const fetchPaymentMethods = () =>
+  customerRequest<PaymentMethods>('payment-methods', 'GET');

@@ -1,7 +1,8 @@
+import Text from './BrandText';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Icon from 'react-native-vector-icons/Ionicons';
-import { useTheme } from '../context/ThemeContext';
+import { StyleSheet, View } from 'react-native';
+import Icon from './AppIcon';
+import { BrandColors } from '../constants/colors';
 
 export default function BrandHero({
   eyebrow,
@@ -16,13 +17,12 @@ export default function BrandHero({
   icon?: string;
   compact?: boolean;
 }) {
-  const { colors } = useTheme();
   return (
     <View
       style={[
         styles.hero,
         compact && styles.compact,
-        { backgroundColor: colors.primaryDark },
+        { backgroundColor: BrandColors.lime },
       ]}
     >
       <View
@@ -34,12 +34,12 @@ export default function BrandHero({
         <View style={styles.orbit} />
         <View style={styles.orbitSmall} />
         <View style={styles.art}>
-          <Icon name={icon} size={68} color={colors.onPrimary} />
+          <Icon name={icon} size={68} color={BrandColors.ink} />
         </View>
       </View>
       <View style={styles.eyebrowRow}>
-        <View style={[styles.dot, { backgroundColor: colors.onPrimary }]} />
-        <Text style={[styles.eyebrow, { color: colors.onPrimary }]}>
+        <View style={[styles.dot, { backgroundColor: BrandColors.ink }]} />
+        <Text style={[styles.eyebrow, { color: BrandColors.ink }]}>
           {eyebrow}
         </Text>
       </View>
@@ -47,12 +47,12 @@ export default function BrandHero({
         style={[
           styles.title,
           compact && styles.compactTitle,
-          { color: colors.onPrimary },
+          { color: BrandColors.ink },
         ]}
       >
         {title}
       </Text>
-      <Text style={[styles.subtitle, { color: colors.onPrimary }]}>
+      <Text style={[styles.subtitle, { color: BrandColors.ink }]}>
         {subtitle}
       </Text>
     </View>
@@ -61,7 +61,7 @@ export default function BrandHero({
 const styles = StyleSheet.create({
   hero: {
     minHeight: 192,
-    borderRadius: 28,
+    borderRadius: 11,
     padding: 24,
     overflow: 'hidden',
     justifyContent: 'center',
@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
     height: 240,
     borderRadius: 120,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
+    borderColor: 'rgba(24,37,26,0.15)',
     right: -100,
     top: -90,
   },
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     height: 168,
     borderRadius: 84,
     borderWidth: 28,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderColor: 'rgba(24,37,26,0.05)',
     right: -60,
     bottom: -90,
   },

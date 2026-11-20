@@ -1,17 +1,19 @@
+import Text from '../components/BrandText';
 import { useAppAlert } from '../context/DialogContext';
 import BrandMark from '../components/BrandMark';
 import React, { useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
-  View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from '../components/AppIcon';
 import { supabase } from '../lib/supabase';
 import { ensureProfile } from '../lib/profile';
 import { useTheme } from '../context/ThemeContext';
@@ -88,74 +90,85 @@ export default function SignUpScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <TouchableOpacity
-        style={styles.backButton}
-        activeOpacity={0.7}
-        onPress={() => navigation.goBack()}
+      <KeyboardAvoidingView
+        style={styles.scroll}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <Icon name="chevron-back" size={20} color={colors.text} />
-      </TouchableOpacity>
-      <View style={styles.content}>
-        <BrandMark style={styles.logo} />
-
-        <Text style={styles.title}>Create Account</Text>
-
-        <Text style={styles.subtitle}>
-          Join Vriddhora and start your reading journey.
-        </Text>
-
-        <InputField
-          icon="person-outline"
-          placeholder="Full Name"
-          autoComplete="name"
-          value={fullName}
-          onChangeText={setFullName}
-          editable={!loading}
-        />
-
-        <InputField
-          icon="mail-outline"
-          placeholder="Email Address"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoComplete="email"
-          value={email}
-          onChangeText={setEmail}
-          editable={!loading}
-        />
-
-        <InputField
-          icon="lock-closed-outline"
-          placeholder="Password"
-          secureTextEntry
-          autoComplete="password-new"
-          value={password}
-          onChangeText={setPassword}
-          editable={!loading}
-        />
-        <Text style={styles.passwordHint}>
-          Password must contain at least 8 characters.
-        </Text>
-
         <TouchableOpacity
-          style={[styles.registerButton, loading && styles.buttonDisabled]}
-          onPress={handleSignUp}
-          disabled={loading}
+          style={styles.backButton}
+          activeOpacity={0.7}
+          onPress={() => navigation.goBack()}
         >
-          {loading ? (
-            <ActivityIndicator color={colors.onPrimary} />
-          ) : (
-            <Text style={styles.registerButtonText}>Create Account</Text>
-          )}
+          <Icon name="chevron-back" size={20} color={colors.text} />
         </TouchableOpacity>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          <BrandMark style={styles.logo} />
 
-        <TouchableOpacity
-          onPress={() => navigation.navigate('Login')}
-          disabled={loading}
-        >
-          <Text style={styles.loginLink}>Already have an account? Log In</Text>
-        </TouchableOpacity>
-      </View>
+          <Text style={styles.title}>Create Account</Text>
+
+          <Text style={styles.subtitle}>
+            Join ZEROTHAM and find space for your next step.
+          </Text>
+
+          <InputField
+            icon="person-outline"
+            placeholder="Full Name"
+            autoComplete="name"
+            value={fullName}
+            onChangeText={setFullName}
+            editable={!loading}
+          />
+
+          <InputField
+            icon="mail-outline"
+            placeholder="Email Address"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            value={email}
+            onChangeText={setEmail}
+            editable={!loading}
+          />
+
+          <InputField
+            icon="lock-closed-outline"
+            placeholder="Password"
+            secureTextEntry
+            autoComplete="password-new"
+            value={password}
+            onChangeText={setPassword}
+            editable={!loading}
+          />
+          <Text style={styles.passwordHint}>
+            Password must contain at least 8 characters.
+          </Text>
+
+          <TouchableOpacity
+            style={[styles.registerButton, loading && styles.buttonDisabled]}
+            onPress={handleSignUp}
+            disabled={loading}
+          >
+            {loading ? (
+              <ActivityIndicator color={colors.onPrimary} />
+            ) : (
+              <Text style={styles.registerButtonText}>Create Account</Text>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Login')}
+            disabled={loading}
+          >
+            <Text style={styles.loginLink}>
+              Already have an account? Log In
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -178,8 +191,10 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       alignItems: 'center',
     },
+    scroll: { flex: 1 },
     content: {
-      flex: 1,
+      flexGrow: 1,
+      paddingVertical: 24,
       justifyContent: 'center',
       paddingHorizontal: 24,
     },
@@ -209,8 +224,9 @@ const createStyles = (colors: ThemeColors) =>
     },
     registerButton: {
       width: '100%',
-      height: 56,
-      backgroundColor: colors.secondary,
+      minHeight: 56,
+      paddingVertical: 14,
+      backgroundColor: colors.primary,
       borderRadius: Radius.md,
       justifyContent: 'center',
       alignItems: 'center',

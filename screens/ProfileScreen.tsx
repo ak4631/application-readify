@@ -1,20 +1,21 @@
+import Text from '../components/BrandText';
 import { useAppAlert } from '../context/DialogContext';
 import React from 'react';
 import {
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from '../components/AppIcon';
 import { useTheme } from '../context/ThemeContext';
 import { useStyles } from '../hooks/useStyles';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
+import { usePush } from '../context/PushContext';
 import type { ThemeColors } from '../constants/colors';
 
 const MENU_ITEMS = [
@@ -24,6 +25,12 @@ const MENU_ITEMS = [
     label: 'My Subscriptions',
     route: 'MySubscriptions',
   },
+  { icon: 'heart-outline', label: 'Wishlist', route: 'Wishlist' },
+  {
+    icon: 'help-circle-outline',
+    label: 'Help & Support',
+    route: 'HelpSupport',
+  },
 ] as const;
 
 export default function ProfileScreen() {
@@ -32,6 +39,7 @@ export default function ProfileScreen() {
   const { mode, colors, toggleTheme } = useTheme();
   const styles = useStyles(createStyles);
   const Alert = useAppAlert();
+  const push = usePush();
 
   const name =
     profile?.full_name || session?.user.email?.split('@')[0] || 'Reader';
@@ -44,7 +52,20 @@ export default function ProfileScreen() {
       {
         text: 'Log Out',
         style: 'destructive',
-        onPress: () => supabase.auth.signOut(),
+        onPress: async () => {
+          try {
+            await push.disconnect();
+          } catch {
+            Alert.alert(
+              'Could not log out',
+              'Could not disconnect push notifications. Please try again.',
+            );
+            return;
+          }
+          const result = await supabase.auth.signOut();
+          if (result.error)
+            Alert.alert('Could not log out', 'Please try again.');
+        },
       },
     ]);
   };
@@ -77,7 +98,7 @@ export default function ProfileScreen() {
             <Icon
               name="moon-outline"
               size={19}
-              color={colors.primary}
+              color={colors.primaryText}
               style={styles.menuIcon}
             />
             <Text style={styles.menuText}>Dark Mode</Text>
@@ -96,22 +117,16 @@ export default function ProfileScreen() {
               <TouchableOpacity
                 style={styles.menuItem}
                 activeOpacity={0.7}
-                onPress={
-                  item.route
-                    ? () =>
-                        navigation.navigate('Bookings', {
-                          section:
-                            item.route === 'MySubscriptions'
-                              ? 'subscriptions'
-                              : 'passes',
-                        })
-                    : undefined
-                }
+                onPress={() => {
+                  if (item.route === 'MySubscriptions')
+                    navigation.navigate('Membership');
+                  else navigation.navigate(item.route);
+                }}
               >
                 <Icon
                   name={item.icon}
                   size={19}
-                  color={colors.primary}
+                  color={colors.primaryText}
                   style={styles.menuIcon}
                 />
                 <Text style={styles.menuText}>{item.label}</Text>
@@ -140,7 +155,7 @@ export default function ProfileScreen() {
           <Text style={styles.logoutText}>Log Out</Text>
         </TouchableOpacity>
 
-        <Text style={styles.version}>Vriddhora · Version 1.0.0</Text>
+        <Text style={styles.version}>ZEROTHAM · Version 1.0.0</Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -149,7 +164,7 @@ export default function ProfileScreen() {
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     eyebrow: {
-      color: colors.primary,
+      color: colors.primaryText,
       fontSize: 10,
       fontWeight: '700',
       letterSpacing: 1.8,
@@ -162,7 +177,7 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: 8,
     },
     memberLabel: {
-      color: colors.primary,
+      color: colors.primaryText,
       fontSize: 9,
       fontWeight: '700',
       letterSpacing: 1.3,
@@ -187,7 +202,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       marginTop: 24,
       padding: 22,
-      borderRadius: 26,
+      borderRadius: 11,
       backgroundColor: colors.primaryLight,
       borderWidth: 1,
       borderColor: colors.border,
@@ -207,7 +222,7 @@ const createStyles = (colors: ThemeColors) =>
     menuCard: {
       marginTop: 20,
       paddingHorizontal: 16,
-      borderRadius: 24,
+      borderRadius: 11,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
@@ -225,7 +240,7 @@ const createStyles = (colors: ThemeColors) =>
     logoutButton: {
       height: 50,
       marginTop: 20,
-      borderRadius: 13,
+      borderRadius: 8,
       borderWidth: 1,
       borderColor: colors.dangerLight,
       flexDirection: 'row',

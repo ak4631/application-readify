@@ -3,7 +3,11 @@ import Renderer, { act } from 'react-test-renderer';
 import { Text, TouchableOpacity } from 'react-native';
 import RazorpayCheckout from 'react-native-razorpay';
 import PaymentScreen from '../screens/PaymentScreen';
-import { prepareCheckout, fetchCheckoutStatus } from '../lib/checkout';
+import {
+  prepareCheckout,
+  fetchCheckoutStatus,
+  fetchPaymentMethods,
+} from '../lib/checkout';
 
 const mockNavigation = {
   reset: jest.fn(),
@@ -27,6 +31,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 jest.mock('../lib/checkout', () => ({
   prepareCheckout: jest.fn(),
+  fetchPaymentMethods: jest.fn(),
   fetchCheckoutStatus: jest.fn(),
   newCheckoutKey: () => 'stable-key',
   verifyPayment: jest.fn(),
@@ -40,6 +45,11 @@ const prepared = {
 };
 beforeEach(() => {
   jest.clearAllMocks();
+  (fetchPaymentMethods as jest.Mock).mockResolvedValue({
+    onlineEnabled: true,
+    offlineEnabled: false,
+    offlineHoldHours: 24,
+  });
   (prepareCheckout as jest.Mock).mockResolvedValue(prepared);
   (fetchCheckoutStatus as jest.Mock).mockResolvedValue({ status: 'CREATED' });
 });
@@ -63,6 +73,7 @@ test('shows the server total and fee before opening the payment sheet', async ()
   expect(prepareCheckout).toHaveBeenCalledWith(
     expect.objectContaining({ days: 2, vendorId: 'library' }),
     'stable-key',
+    'ONLINE',
   );
   await act(async () => {
     screen.unmount();
@@ -97,4 +108,66 @@ test('blocks payment when preparation fails and allows a retry', async () => {
   await act(async () => {
     screen.unmount();
   });
+});
+
+test('uses offline booking when Super Admin disables online payments', async () => {
+  (fetchPaymentMethods as jest.Mock).mockResolvedValue({
+    onlineEnabled: false,
+    offlineEnabled: true,
+    offlineHoldHours: 24,
+  });
+  (prepareCheckout as jest.Mock).mockResolvedValue({
+    ...prepared,
+    razorpay: null,
+    paymentMethod: 'OFFLINE',
+    expiresAt: '2030-01-02T09:00:00Z',
+  });
+  let screen!: Renderer.ReactTestRenderer;
+  await act(async () => {
+    screen = Renderer.create(<PaymentScreen />);
+  });
+  expect(prepareCheckout).toHaveBeenCalledWith(
+    expect.anything(),
+    'stable-key',
+    'OFFLINE',
+  );
+  const button = screen.root
+    .findAllByType(TouchableOpacity)
+    .find(
+      node => node.props.accessibilityLabel === 'View booking — pay at partner',
+    )!;
+  expect(button).toBeDefined();
+  await act(async () => {
+    await button.props.onPress();
+  });
+  expect(RazorpayCheckout.open).not.toHaveBeenCalled();
+  expect(mockNavigation.reset).toHaveBeenCalled();
+  await act(async () => screen.unmount());
+});
+
+test('waits for method selection before holding capacity when both methods are enabled', async () => {
+  (fetchPaymentMethods as jest.Mock).mockResolvedValue({
+    onlineEnabled: true,
+    offlineEnabled: true,
+    offlineHoldHours: 24,
+  });
+  let screen!: Renderer.ReactTestRenderer;
+  await act(async () => {
+    screen = Renderer.create(<PaymentScreen />);
+  });
+  expect(prepareCheckout).not.toHaveBeenCalled();
+  const button = screen.root
+    .findAllByType(TouchableOpacity)
+    .find(node =>
+      node
+        .findAllByType(Text)
+        .some(text => text.props.children === 'Pay at Partner'),
+    )!;
+  await act(async () => button.props.onPress());
+  expect(prepareCheckout).toHaveBeenCalledWith(
+    expect.anything(),
+    'stable-key',
+    'OFFLINE',
+  );
+  await act(async () => screen.unmount());
 });

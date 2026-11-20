@@ -1,6 +1,7 @@
+import Text from './BrandText';
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import Icon from 'react-native-vector-icons/Ionicons';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import Icon from './AppIcon';
 import { useTheme } from '../context/ThemeContext';
 import { useStyles } from '../hooks/useStyles';
 import type { ThemeColors } from '../constants/colors';
@@ -104,7 +105,7 @@ const createStyles = (colors: ThemeColors) =>
     stepButton: {
       width: 48,
       height: 48,
-      borderRadius: 24,
+      borderRadius: 8,
       borderWidth: 1,
       borderColor: colors.primary,
       backgroundColor: colors.primaryLight,
@@ -128,5 +129,5 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'space-between',
     },
     priceBreakdown: { fontSize: 12, color: colors.subText },
-    totalPrice: { fontSize: 18, fontWeight: '800', color: colors.primary },
+    totalPrice: { fontSize: 18, fontWeight: '800', color: colors.primaryText },
   });

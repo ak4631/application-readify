@@ -5,6 +5,9 @@ export type Booking = {
   kind?: 'visit' | 'flex';
   days?: number;
   payment_status?: string;
+  payment_method?: string;
+  payment_deadline?: string;
+  verification_required?: boolean;
   vendor_id?: string;
   id: string;
   booking_code: string;
@@ -49,7 +52,9 @@ export async function fetchBookings(_userId: string): Promise<Booking[]> {
   if (flex.error) throw flex.error;
   const payments = await supabase
     .from('customer_payment_orders')
-    .select('target_id,status,vendor_id');
+    .select(
+      'target_id,status,vendor_id,payment_method,expires_at,verification_required',
+    );
   if (payments.error) throw payments.error;
   return [
     ...(data ?? []).map(row => ({ ...row, kind: 'visit' })),
@@ -57,6 +62,15 @@ export async function fetchBookings(_userId: string): Promise<Booking[]> {
   ]
     .map(row => ({
       ...row,
+      payment_method: payments.data?.find(
+        payment => payment.target_id === row.id,
+      )?.payment_method,
+      payment_deadline: payments.data?.find(
+        payment => payment.target_id === row.id,
+      )?.expires_at,
+      verification_required: payments.data?.find(
+        payment => payment.target_id === row.id,
+      )?.verification_required,
       payment_status: payments.data?.find(
         payment => payment.target_id === row.id,
       )?.status,

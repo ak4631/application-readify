@@ -1,3 +1,4 @@
+import SplashScreen from '../components/SplashScreen';
 import React, { useEffect, useState } from 'react';
 import {
   NavigationContainer,
@@ -5,7 +6,6 @@ import {
   DarkTheme,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { ActivityIndicator, View, Text, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -25,6 +25,10 @@ import PaymentScreen from '../screens/PaymentScreen';
 import ExtensionScreen from '../screens/ExtensionScreen';
 import BookingConfirmationScreen from '../screens/BookingConfirmationScreen';
 import MainTabs from './MainTabs';
+import WishlistScreen from '../screens/WishlistScreen';
+import HelpSupportScreen from '../screens/HelpSupportScreen';
+import CategoryListingScreen from '../screens/CategoryListingScreen';
+import { navigationRef, flushPushNavigation } from './pushNavigation';
 import type { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -41,24 +45,13 @@ export default function AppNavigator() {
     });
   }, []);
 
+  useEffect(() => {
+    const timer = setTimeout(flushPushNavigation, 0);
+    return () => clearTimeout(timer);
+  }, [session]);
+
   if (initializing || hasOnboarded === null) {
-    return (
-      <View
-        style={[
-          styles.loadingContainer,
-          { backgroundColor: colors.background },
-        ]}
-      >
-        <Text style={[styles.loadingTitle, { color: colors.secondary }]}>
-          Vriddhora
-        </Text>
-        <ActivityIndicator
-          size="large"
-          color={colors.secondary}
-          style={styles.loadingSpinner}
-        />
-      </View>
-    );
+    return <SplashScreen />;
   }
 
   const completeOnboarding = () => {
@@ -79,7 +72,11 @@ export default function AppNavigator() {
   };
 
   return (
-    <NavigationContainer theme={navigationTheme}>
+    <NavigationContainer
+      ref={navigationRef}
+      onReady={flushPushNavigation}
+      theme={navigationTheme}
+    >
       <Stack.Navigator
         screenOptions={{
           headerShown: false,
@@ -91,6 +88,12 @@ export default function AppNavigator() {
           <>
             <Stack.Screen name="Main" component={MainTabs} />
             <Stack.Screen name="Map" component={MapScreen} />
+            <Stack.Screen name="Wishlist" component={WishlistScreen} />
+            <Stack.Screen name="HelpSupport" component={HelpSupportScreen} />
+            <Stack.Screen
+              name="CategoryListing"
+              component={CategoryListingScreen}
+            />
             <Stack.Screen
               name="LocationPermission"
               component={LocationPermissionScreen}
@@ -157,18 +160,3 @@ export default function AppNavigator() {
     </NavigationContainer>
   );
 }
-
-const styles = StyleSheet.create({
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingTitle: {
-    fontSize: 28,
-    fontWeight: '700',
-  },
-  loadingSpinner: {
-    marginTop: 20,
-  },
-});

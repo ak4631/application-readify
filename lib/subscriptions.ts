@@ -12,6 +12,9 @@ export type Subscription = {
   total_amount: number;
   status: 'pending' | 'active' | 'expired' | 'cancelled';
   created_at: string;
+  payment_status?: string;
+  payment_method?: string;
+  payment_deadline?: string;
   slot_start?: string | null;
   slot_hours?: number | null;
   // The seat the server assigned (library vendors only) -- shown so the
@@ -35,7 +38,18 @@ export async function fetchSubscriptions(): Promise<Subscription[]> {
     throw error;
   }
 
+  const payments = await supabase
+    .from('customer_payment_orders')
+    .select('target_id,status,payment_method,expires_at');
+  if (payments.error) throw payments.error;
   return ((data ?? []) as any[]).map(row => ({
+    payment_status: payments.data?.find(payment => payment.target_id === row.id)
+      ?.status,
+    payment_method: payments.data?.find(payment => payment.target_id === row.id)
+      ?.payment_method,
+    payment_deadline: payments.data?.find(
+      payment => payment.target_id === row.id,
+    )?.expires_at,
     ...row,
     total_amount: Number(row.total_amount),
   })) as Subscription[];

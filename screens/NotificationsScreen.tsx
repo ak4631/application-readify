@@ -1,22 +1,29 @@
+import Text from '../components/BrandText';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
+import PushNotificationSettings from '../components/PushNotificationSettings';
 import { useTheme } from '../context/ThemeContext';
 import { useStyles } from '../hooks/useStyles';
 import type { ThemeColors } from '../constants/colors';
 import { supabase } from '../lib/supabase';
+import {
+  openNotificationDestination,
+  type NotificationDestination,
+} from '../navigation/pushNavigation';
 
-type Notification = {
+type Notification = NotificationDestination & {
+  image_url?: string | null;
   id: string;
   title: string;
   body: string;
@@ -35,7 +42,9 @@ export default function NotificationsScreen() {
       const load = async () => {
         const result = await supabase
           .from('customer_notifications')
-          .select('id,title,body,read_at,created_at')
+          .select(
+            'id,title,body,read_at,created_at,image_url,vendor_id,service_category,destination_url',
+          )
           .order('created_at', { ascending: false })
           .limit(100);
         if (!active) return;
@@ -75,7 +84,8 @@ export default function NotificationsScreen() {
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
         <ScreenHeader title="Notifications" />
-        {loading && <ActivityIndicator color={colors.primary} />}
+        <PushNotificationSettings />
+        {loading && <ActivityIndicator color={colors.primaryText} />}
         {!!error && <Text style={{ color: colors.danger }}>{error}</Text>}
         {!loading && !notifications.length && !error && (
           <View style={styles.emptyCard}>
@@ -83,19 +93,26 @@ export default function NotificationsScreen() {
               <Icon
                 name="notifications-outline"
                 size={32}
-                color={colors.primary}
+                color={colors.primaryText}
               />
             </View>
             <Text style={styles.emptyTitle}>A little quiet, for now</Text>
             <Text style={styles.description}>
-              Your booking and payment updates will appear here.
+              Your booking updates and promotional offers will appear here.
             </Text>
           </View>
         )}
         {notifications.map(item => (
           <TouchableOpacity
             key={item.id}
-            onPress={() => markRead(item.id)}
+            onPress={async () => {
+              await markRead(item.id);
+              try {
+                await openNotificationDestination(item);
+              } catch {
+                setError('Could not open this destination. Please try again.');
+              }
+            }}
             style={[styles.card, !!item.read_at && styles.read]}
           >
             <View style={styles.notificationHeading}>
@@ -103,12 +120,20 @@ export default function NotificationsScreen() {
                 <Icon
                   name="notifications-outline"
                   size={20}
-                  color={colors.primary}
+                  color={colors.primaryText}
                 />
               </View>
               <Text style={styles.title}>{item.title}</Text>
               {!item.read_at && <View style={styles.unreadDot} />}
             </View>
+            {!!item.image_url && (
+              <Image
+                source={{ uri: item.image_url }}
+                accessibilityLabel={item.title}
+                style={styles.promotionImage}
+                resizeMode="cover"
+              />
+            )}
             <Text style={styles.description}>{item.body}</Text>
             <View style={styles.timeWrap}>
               <Text style={styles.time}>
@@ -124,11 +149,17 @@ export default function NotificationsScreen() {
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
+    promotionImage: {
+      width: '100%',
+      height: 150,
+      borderRadius: 11,
+      marginTop: 12,
+    },
     emptyCard: {
       paddingVertical: 44,
       paddingHorizontal: 24,
       alignItems: 'center',
-      borderRadius: 28,
+      borderRadius: 11,
       backgroundColor: colors.surfaceSubtle,
     },
     emptyIcon: {
@@ -167,7 +198,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surfaceSubtle,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 24,
+      borderRadius: 11,
     },
     read: { backgroundColor: colors.surface },
     title: { color: colors.text, fontWeight: '700', fontSize: 15, flex: 1 },

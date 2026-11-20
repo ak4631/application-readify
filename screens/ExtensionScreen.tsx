@@ -1,9 +1,9 @@
+import Text from '../components/BrandText';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -56,7 +56,7 @@ export default function ExtensionScreen() {
           the same seat, for today only. Checkout rechecks availability; an
           extension cannot displace another booking.
         </Text>
-        {loading && <ActivityIndicator color={colors.primary} />}
+        {loading && <ActivityIndicator color={colors.primaryText} />}
         <Text style={{ color: colors.danger }}>{error}</Text>
         {plans.map(item => (
           <TouchableOpacity
@@ -79,13 +79,13 @@ export default function ExtensionScreen() {
           disabled={hours <= 1}
           onPress={() => setHours(value => Math.max(1, value - 1))}
         >
-          <Text style={{ color: colors.primary }}>− Remove one hour</Text>
+          <Text style={{ color: colors.primaryText }}>− Remove one hour</Text>
         </TouchableOpacity>
         <TouchableOpacity
           disabled={hours >= 24}
           onPress={() => setHours(value => Math.min(24, value + 1))}
         >
-          <Text style={{ color: colors.primary }}>+ Add one hour</Text>
+          <Text style={{ color: colors.primaryText }}>+ Add one hour</Text>
         </TouchableOpacity>
         {plan && (
           <Text style={{ color: colors.text }}>

@@ -1,3 +1,4 @@
+import Text from '../components/BrandText';
 import React, {
   useCallback,
   useEffect,
@@ -9,7 +10,6 @@ import {
   ActivityIndicator,
   FlatList,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -25,7 +25,7 @@ import {
   useNavigation,
   useRoute,
 } from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from '../components/AppIcon';
 import { useTheme } from '../context/ThemeContext';
 import { useStyles } from '../hooks/useStyles';
 import { useAuth } from '../context/AuthContext';
@@ -248,11 +248,11 @@ export default function MapScreen() {
             style={styles.catalogRetry}
             onPress={services.retry}
           >
-            <Text style={{ color: colors.primary }}>Try again</Text>
+            <Text style={{ color: colors.primaryText }}>Try again</Text>
           </TouchableOpacity>
         </View>
       ) : services.loading ? (
-        <ActivityIndicator color={colors.primary} />
+        <ActivityIndicator color={colors.primaryText} />
       ) : selectedCategory !== 'all' && !services.enabled(selectedCategory) ? (
         <View style={styles.emptyState}>
           <Text style={styles.emptyStateText}>
@@ -282,7 +282,7 @@ export default function MapScreen() {
           </Map>
           {isLoading && (
             <View style={styles.mapLoadingOverlay}>
-              <ActivityIndicator color={colors.primary} />
+              <ActivityIndicator color={colors.primaryText} />
             </View>
           )}
         </View>
@@ -304,7 +304,7 @@ export default function MapScreen() {
           ListFooterComponent={
             isLoading ? (
               <ActivityIndicator
-                color={colors.primary}
+                color={colors.primaryText}
                 style={styles.listLoader}
               />
             ) : undefined
@@ -368,13 +368,13 @@ const createStyles = (colors: ThemeColors) =>
       minHeight: 48,
       justifyContent: 'center',
     },
-    locationHint: { color: colors.primary, fontSize: 11, marginTop: 4 },
+    locationHint: { color: colors.primaryText, fontSize: 11, marginTop: 4 },
     headerTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
     headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     toggleButton: {
       width: 36,
       height: 36,
-      borderRadius: 10,
+      borderRadius: 8,
       borderWidth: 1,
       borderColor: colors.border,
       backgroundColor: colors.surface,
@@ -449,7 +449,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       padding: 10,
-      borderRadius: 14,
+      borderRadius: 11,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
@@ -467,7 +467,7 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: 3,
       fontSize: 12,
       fontWeight: '600',
-      color: colors.primary,
+      color: colors.primaryText,
     },
     listAddress: { marginTop: 2, fontSize: 11, color: colors.subText },
     listLoader: { marginTop: 16 },

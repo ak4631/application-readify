@@ -1,5 +1,7 @@
+import BrandMark from '../components/BrandMark';
+import Text from '../components/BrandText';
 import React from 'react';
-import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
+import { StyleSheet, View, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useStyles } from '../hooks/useStyles';
@@ -21,9 +23,9 @@ export default function WelcomeScreen({
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
-        <Text style={styles.brandMark}>V</Text>
+        <BrandMark full style={styles.logo} />
 
-        <Text style={styles.title}>Welcome to Vriddhora</Text>
+        <Text style={styles.title}>Welcome to ZEROTHAM</Text>
 
         <Text style={styles.subtitle}>
           Find spaces to study, work and train. Choose a plan and manage your
@@ -35,10 +37,10 @@ export default function WelcomeScreen({
           activeOpacity={0.85}
           onPress={handleContinue}
         >
-          <Text style={styles.continueButtonText}>Continue to Vriddhora</Text>
+          <Text style={styles.continueButtonText}>Continue to ZEROTHAM</Text>
         </TouchableOpacity>
 
-        <Text style={styles.footerText}>Your reading journey starts here.</Text>
+        <Text style={styles.footerText}>A Better Way to Grow.</Text>
       </View>
     </SafeAreaView>
   );
@@ -46,12 +48,6 @@ export default function WelcomeScreen({
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    brandMark: {
-      fontSize: 100,
-      fontWeight: '800',
-      color: colors.primary,
-      marginBottom: 24,
-    },
     container: {
       flex: 1,
       backgroundColor: colors.background,
@@ -63,8 +59,8 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: 24,
     },
     logo: {
-      width: 120,
-      height: 120,
+      width: 280,
+      height: 200,
       marginBottom: 32,
     },
     title: {
@@ -82,8 +78,8 @@ const createStyles = (colors: ThemeColors) =>
     },
     continueButton: {
       width: '100%',
-      backgroundColor: colors.secondary,
-      borderRadius: 14,
+      backgroundColor: colors.primary,
+      borderRadius: 8,
       paddingVertical: 16,
       marginTop: 40,
       alignItems: 'center',

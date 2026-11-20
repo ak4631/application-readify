@@ -1,3 +1,4 @@
+import Text from '../components/BrandText';
 import React, { useEffect, useState } from 'react';
 import { useServiceCatalog } from '../hooks/useServiceCatalog';
 import {
@@ -5,12 +6,11 @@ import {
   Image,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from '../components/AppIcon';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import ScreenHeader from '../components/ScreenHeader';
 import { useTheme } from '../context/ThemeContext';
@@ -214,7 +214,7 @@ export default function CategoryListingScreen() {
       >
         {isLoading ? (
           <View style={styles.stateCard}>
-            <ActivityIndicator size="large" color={colors.primary} />
+            <ActivityIndicator size="large" color={colors.primaryText} />
             <Text style={styles.stateTitle}>
               Finding {categoryName.toLowerCase()}
             </Text>
@@ -224,7 +224,7 @@ export default function CategoryListingScreen() {
             <Icon
               name="alert-circle-outline"
               size={30}
-              color={colors.primary}
+              color={colors.primaryText}
             />
             <Text style={styles.stateTitle}>Something went wrong</Text>
             <Text style={styles.stateText}>{errorMessage}</Text>
@@ -256,7 +256,7 @@ export default function CategoryListingScreen() {
                     <Icon
                       name="chevron-forward"
                       size={22}
-                      color={colors.primary}
+                      color={colors.primaryText}
                     />
                   </View>
                   {location.length > 0 && (
@@ -283,7 +283,7 @@ export default function CategoryListingScreen() {
                     <Icon
                       name="arrow-forward"
                       size={14}
-                      color={colors.primary}
+                      color={colors.primaryText}
                     />
                   </View>
                 </View>
@@ -292,7 +292,7 @@ export default function CategoryListingScreen() {
           })
         ) : (
           <View style={styles.stateCard}>
-            <Icon name="search" size={28} color={colors.primary} />
+            <Icon name="search" size={28} color={colors.primaryText} />
             <Text style={styles.stateTitle}>
               No {categoryName.toLowerCase()} found
             </Text>
@@ -357,7 +357,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: 6,
       marginTop: 14,
     },
-    viewDetailsText: { fontSize: 14, fontWeight: '700', color: colors.primary },
+    viewDetailsText: { fontSize: 14, fontWeight: '700', color: colors.primaryText },
     stateCard: {
       marginTop: 24,
       paddingHorizontal: 24,

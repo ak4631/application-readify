@@ -37,6 +37,7 @@ test('sends authenticated purchase selections to server without trusting client 
     date: '2030-01-01',
     days: 2,
     startTime: '08:00',
+    paymentMethod: 'ONLINE',
     idempotencyKey: 'retry-key',
   });
 });

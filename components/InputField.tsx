@@ -1,3 +1,4 @@
+import { Fonts } from '../constants/typography';
 import React, { useState } from 'react';
 import {
   StyleSheet,
@@ -6,7 +7,7 @@ import {
   View,
   type TextInputProps,
 } from 'react-native';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from './AppIcon';
 import { useTheme } from '../context/ThemeContext';
 import type { ThemeColors } from '../constants/colors';
 
@@ -18,15 +19,18 @@ export default function InputField({
   icon,
   secureTextEntry,
   style,
+  onFocus,
+  onBlur,
   ...rest
 }: Props) {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const [isSecureVisible, setIsSecureVisible] = useState(false);
+  const [focused, setFocused] = useState(false);
   const isPasswordField = !!secureTextEntry;
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, focused && styles.focused]}>
       <Icon
         name={icon}
         size={19}
@@ -38,6 +42,14 @@ export default function InputField({
         placeholderTextColor={colors.placeholder}
         secureTextEntry={isPasswordField && !isSecureVisible}
         {...rest}
+        onFocus={event => {
+          setFocused(true);
+          onFocus?.(event);
+        }}
+        onBlur={event => {
+          setFocused(false);
+          onBlur?.(event);
+        }}
       />
       {isPasswordField && (
         <TouchableOpacity
@@ -61,17 +73,23 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       width: '100%',
-      height: 56,
+      minHeight: 56,
       borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 18,
+      borderColor: colors.inputBorder,
+      borderRadius: 6,
       paddingHorizontal: 16,
       marginBottom: 16,
       backgroundColor: colors.surfaceSubtle,
     },
+    focused: {
+      borderColor: colors.primary,
+      borderWidth: 2,
+      paddingHorizontal: 15,
+    },
     icon: { marginRight: 10 },
     input: {
       flex: 1,
+      fontFamily: Fonts.body[400],
       fontSize: 16,
       color: colors.text,
       paddingVertical: 0,

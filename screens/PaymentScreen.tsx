@@ -1,3 +1,4 @@
+import Text from '../components/BrandText';
 import { useAppAlert } from '../context/DialogContext';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -6,20 +7,21 @@ import {
   Linking,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import RazorpayCheckout, { type RazorpayError } from 'react-native-razorpay';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
 import { useTheme } from '../context/ThemeContext';
 import { useStyles } from '../hooks/useStyles';
 import type { ThemeColors } from '../constants/colors';
 import {
   fetchCheckoutStatus,
+  fetchPaymentMethods,
+  type PaymentMethods,
   newCheckoutKey,
   prepareCheckout,
   verifyPayment,
@@ -38,6 +40,10 @@ export default function PaymentScreen() {
   const styles = useStyles(createStyles);
   const Alert = useAppAlert();
   const params = route.params;
+  const [methods, setMethods] = useState<PaymentMethods | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<
+    'ONLINE' | 'OFFLINE' | null
+  >(null);
   const [order, setOrder] = useState<CheckoutOrder | null>(null);
   const [status, setStatus] = useState<CheckoutStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -129,8 +135,31 @@ export default function PaymentScreen() {
       listener.remove();
     };
   }, [order, check]);
+  useEffect(() => {
+    let active = true;
+    fetchPaymentMethods()
+      .then(value => {
+        if (!active) return;
+        setMethods(value);
+        if (!value.onlineEnabled && value.offlineEnabled)
+          setPaymentMethod('OFFLINE');
+        else if (value.onlineEnabled && !value.offlineEnabled)
+          setPaymentMethod('ONLINE');
+        else setPreparing(false);
+      })
+      .catch((error: Error) => {
+        if (active) {
+          setPrepareError(error.message);
+          setPreparing(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [prepareAttempt]);
   // Prepare the server-priced reservation before enabling the payment action.
   useEffect(() => {
+    if (!paymentMethod) return;
     let active = true;
     setPreparing(true);
     setPrepareError('');
@@ -149,8 +178,10 @@ export default function PaymentScreen() {
             date: params.selectedDate,
             startTime: params.startTime,
             days: params.days,
+            hours: params.hours,
           },
       key.current,
+      paymentMethod,
     )
       .then(prepared => {
         if (!active) return;
@@ -170,13 +201,31 @@ export default function PaymentScreen() {
     return () => {
       active = false;
     };
-  }, [params, prepareAttempt]);
+  }, [params, prepareAttempt, paymentMethod]);
 
   async function start() {
     if (!order || order.status !== 'CREATED' || busy || preparing) return;
     setBusy(true);
     setMessage('');
     try {
+      if (order.paymentMethod === 'OFFLINE') {
+        navigation.reset({
+          index: 0,
+          routes: [
+            {
+              name: 'Main',
+              params: {
+                screen: 'Bookings',
+                params: {
+                  section:
+                    params.kind === 'subscription' ? 'subscriptions' : 'passes',
+                },
+              },
+            },
+          ],
+        });
+        return;
+      }
       if (order.razorpay) await payInApp(order);
       else await Linking.openURL(order.checkoutUrl);
     } catch (error: any) {
@@ -194,7 +243,7 @@ export default function PaymentScreen() {
         order_id: prepared.razorpay!.orderId,
         amount: prepared.amountPaise,
         currency: 'INR',
-        name: 'Vriddhora',
+        name: 'ZEROTHAM',
         description: `${params.libraryName} - ${params.planName}`,
         prefill: { email: data.session?.user?.email ?? undefined },
         theme: { color: colors.primary },
@@ -251,7 +300,11 @@ export default function PaymentScreen() {
         <View style={styles.bookingCard}>
           <View style={styles.cardHeading}>
             <View style={styles.venueIcon}>
-              <Icon name="business-outline" size={24} color={colors.primary} />
+              <Icon
+                name="business-outline"
+                size={24}
+                color={colors.primaryText}
+              />
             </View>
             <View style={styles.cardCopy}>
               <Text style={styles.title}>{params.libraryName}</Text>
@@ -260,7 +313,11 @@ export default function PaymentScreen() {
           </View>
           <View style={styles.divider} />
           <View style={styles.detailRow}>
-            <Icon name="calendar-outline" size={19} color={colors.primary} />
+            <Icon
+              name="calendar-outline"
+              size={19}
+              color={colors.primaryText}
+            />
             <Text style={styles.detailText}>
               {dateLabel}
               {params.days
@@ -269,7 +326,7 @@ export default function PaymentScreen() {
             </Text>
           </View>
           <View style={styles.detailRow}>
-            <Icon name="time-outline" size={19} color={colors.primary} />
+            <Icon name="time-outline" size={19} color={colors.primaryText} />
             <Text style={styles.detailText}>{params.selectedTimeLabel}</Text>
           </View>
           <TouchableOpacity
@@ -281,9 +338,32 @@ export default function PaymentScreen() {
             <Text style={styles.link}>Edit booking</Text>
           </TouchableOpacity>
         </View>
+        {methods && !paymentMethod && (
+          <View style={styles.summary}>
+            <Text style={styles.sectionTitle}>Choose payment method</Text>
+            {methods.onlineEnabled && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.secondaryAction}
+                onPress={() => setPaymentMethod('ONLINE')}
+              >
+                <Text style={styles.link}>Pay online</Text>
+              </TouchableOpacity>
+            )}
+            {methods.offlineEnabled && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.secondaryAction}
+                onPress={() => setPaymentMethod('OFFLINE')}
+              >
+                <Text style={styles.link}>Pay at Partner</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
         {preparing && (
           <View style={styles.summary}>
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.primaryText} />
             <Text style={styles.description}>
               Checking availability and final price...
             </Text>
@@ -295,7 +375,10 @@ export default function PaymentScreen() {
             <TouchableOpacity
               accessibilityRole="button"
               style={styles.secondaryAction}
-              onPress={() => setPrepareAttempt(value => value + 1)}
+              onPress={() => {
+                setPaymentMethod(null);
+                setPrepareAttempt(value => value + 1);
+              }}
             >
               <Text style={styles.link}>Try again</Text>
             </TouchableOpacity>
@@ -322,7 +405,13 @@ export default function PaymentScreen() {
               </Text>
             </View>
             <Text style={styles.hint}>
-              Your reservation is held temporarily while you pay.
+              {order.paymentMethod === 'OFFLINE'
+                ? `Payment pending. Pay and complete selfie verification at the partner location by ${new Date(
+                    order.expiresAt!,
+                  ).toLocaleString(
+                    'en-IN',
+                  )}. Your membership activates after confirmation.`
+                : 'Your reservation is held temporarily while you pay.'}
             </Text>
           </View>
         )}
@@ -330,18 +419,19 @@ export default function PaymentScreen() {
           <Icon
             name="shield-checkmark-outline"
             size={22}
-            color={colors.primary}
+            color={colors.primaryText}
           />
           <View style={styles.cardCopy}>
             <Text style={styles.sectionTitle}>Book with confidence</Text>
             <Text style={styles.description}>
-              Full refund if you cancel before your reserved start. No refund
-              afterward.
+              {paymentMethod === 'OFFLINE'
+                ? 'Payment is collected by the partner. Contact the partner about refunds after payment.'
+                : 'Full refund if you cancel before your reserved start. No refund afterward.'}
             </Text>
           </View>
         </View>
         <View style={styles.detailRow}>
-          <Icon name="qr-code-outline" size={20} color={colors.primary} />
+          <Icon name="qr-code-outline" size={20} color={colors.primaryText} />
           <Text style={styles.description}>
             After confirmation, your entry pass is ready in My bookings.
           </Text>
@@ -372,7 +462,9 @@ export default function PaymentScreen() {
           accessibilityRole="button"
           accessibilityLabel={
             order
-              ? `Pay ₹${(order.amountPaise / 100).toFixed(2)}`
+              ? order.paymentMethod === 'OFFLINE'
+                ? 'View booking — pay at partner'
+                : `Pay ₹${(order.amountPaise / 100).toFixed(2)}`
               : 'Preparing checkout'
           }
           disabled={paymentDisabled}
@@ -390,7 +482,9 @@ export default function PaymentScreen() {
               />
               <Text style={styles.buttonText}>
                 {order
-                  ? `Pay ₹${(order.amountPaise / 100).toFixed(2)}`
+                  ? order.paymentMethod === 'OFFLINE'
+                    ? 'View booking — pay at partner'
+                    : `Pay ₹${(order.amountPaise / 100).toFixed(2)}`
                   : preparing
                   ? 'Preparing checkout...'
                   : 'Payment unavailable'}
@@ -400,7 +494,9 @@ export default function PaymentScreen() {
           )}
         </TouchableOpacity>
         <Text style={styles.secureNote}>
-          Secure payment powered by Razorpay
+          {paymentMethod === 'OFFLINE'
+            ? 'Pay directly at the location. No online payment required.'
+            : 'Secure payment powered by Razorpay'}
         </Text>
       </View>
     </SafeAreaView>
@@ -413,7 +509,11 @@ const createStyles = (colors: ThemeColors) =>
     content: { padding: 20, gap: 16, paddingBottom: 28 },
     progress: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     progressDone: { color: colors.subText, fontSize: 12 },
-    progressActive: { color: colors.primary, fontWeight: '700', fontSize: 12 },
+    progressActive: {
+      color: colors.primaryText,
+      fontWeight: '700',
+      fontSize: 12,
+    },
     pageTitle: {
       fontSize: 28,
       fontWeight: '700',
@@ -421,7 +521,7 @@ const createStyles = (colors: ThemeColors) =>
       lineHeight: 34,
     },
     bookingCard: {
-      borderRadius: 24,
+      borderRadius: 11,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
@@ -439,7 +539,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     cardCopy: { flex: 1, gap: 6 },
     title: { fontSize: 20, fontWeight: '700', color: colors.text },
-    planName: { color: colors.primary, fontWeight: '600', fontSize: 14 },
+    planName: { color: colors.primaryText, fontWeight: '600', fontSize: 14 },
     divider: { height: 1, backgroundColor: colors.border },
     detailRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     detailText: {
@@ -471,16 +571,16 @@ const createStyles = (colors: ThemeColors) =>
       gap: 16,
     },
     amount: { color: colors.text, fontSize: 15, fontWeight: '500' },
-    total: { color: colors.primary, fontSize: 22, fontWeight: '700' },
+    total: { color: colors.primaryText, fontSize: 22, fontWeight: '700' },
     policyCard: {
       flexDirection: 'row',
       gap: 12,
       backgroundColor: colors.primaryLight,
-      borderRadius: 20,
+      borderRadius: 11,
       padding: 16,
     },
     secondaryAction: { minHeight: 48, justifyContent: 'center' },
-    link: { color: colors.primary, fontWeight: '600', fontSize: 14 },
+    link: { color: colors.primaryText, fontWeight: '600', fontSize: 14 },
     error: { color: colors.danger, fontSize: 14, lineHeight: 21 },
     footer: {
       backgroundColor: colors.surface,
@@ -494,7 +594,7 @@ const createStyles = (colors: ThemeColors) =>
     footerTotal: { color: colors.text, fontSize: 22, fontWeight: '700' },
     button: {
       minHeight: 56,
-      borderRadius: 18,
+      borderRadius: 8,
       backgroundColor: colors.primary,
       flexDirection: 'row',
       justifyContent: 'center',

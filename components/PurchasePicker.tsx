@@ -1,8 +1,8 @@
+import Text from './BrandText';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
-  Text,
   View,
   TouchableOpacity,
   StyleSheet,
@@ -40,12 +40,14 @@ export default function PurchasePicker({
   const [planId, setPlanId] = useState<string | null>(null);
   const [date, setDate] = useState(toLocalDateId(new Date()));
   const [days, setDays] = useState(1);
+  const [hours, setHours] = useState(4);
   const [time, setTime] = useState<string | null>(null);
-  const [options, setOptions] = useState<SlotOptions>({
-    totalSeats: 0,
-    options: [],
-  });
-  const [loading, setLoading] = useState(true);
+  const [availability, setAvailability] = useState<{
+    key: string;
+    byDate: Record<string, SlotOptions>;
+    error: string;
+  } | null>(null);
+  const [plansLoading, setPlansLoading] = useState(true);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const dates = useMemo(
@@ -60,11 +62,10 @@ export default function PurchasePicker({
   const plan = plans.find(item => item.id === planId);
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    setPlansLoading(true);
     setError('');
-    setOptions({ totalSeats: 0, options: [] });
     if (!categoryEnabled) {
-      setLoading(false);
+      setPlansLoading(false);
       return;
     }
     fetchPlans(libraryId)
@@ -88,53 +89,97 @@ export default function PurchasePicker({
           setError('Could not load plans. Please reopen this screen.');
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setPlansLoading(false);
       });
     return () => {
       active = false;
     };
   }, [libraryId, kind, retry, categoryEnabled]);
+  const availabilityKey = JSON.stringify([
+    libraryId,
+    planId,
+    kind,
+    kind === 'flex' ? days : null,
+    kind === 'flex' ? hours : null,
+    retry,
+    categoryEnabled,
+  ]);
+  const currentAvailability =
+    availability?.key === availabilityKey ? availability : null;
+  const loading = plansLoading || (!!planId && !currentAvailability);
+  const availableDates = dates.filter(value =>
+    currentAvailability?.byDate[value]?.options.some(
+      slot => slot.seats_available > 0,
+    ),
+  );
+  const selectedDate = availableDates.includes(date)
+    ? date
+    : availableDates[0] ?? '';
+  const options = currentAvailability?.byDate[selectedDate] ?? {
+    totalSeats: 0,
+    options: [],
+  };
+  const selectedTime =
+    time ??
+    (kind === 'subscription'
+      ? options.options.find(slot => slot.seats_available > 0)?.start_time
+      : null);
   useEffect(() => {
     if (!planId || !categoryEnabled) return;
     let active = true;
-    setLoading(true);
     setTime(null);
-    setOptions({ totalSeats: 0, options: [] });
-    setError('');
-    fetchPurchaseOptions(
-      libraryId,
-      planId,
-      date,
-      kind === 'flex' ? days : undefined,
+    Promise.all(
+      dates.map(
+        async value =>
+          [
+            value,
+            await fetchPurchaseOptions(
+              libraryId,
+              planId,
+              value,
+              kind === 'flex' ? days : undefined,
+              kind === 'flex' ? hours : undefined,
+            ),
+          ] as const,
+      ),
     )
-      .then(data => {
-        if (!active) return;
-        setOptions(data);
-        if (kind === 'subscription')
-          setTime(
-            data.options.find(slot => slot.seats_available > 0)?.start_time ??
-              null,
-          );
+      .then(entries => {
+        if (active)
+          setAvailability({
+            key: availabilityKey,
+            byDate: Object.fromEntries(entries),
+            error: '',
+          });
       })
       .catch(() => {
         if (active)
-          setError(
-            'Could not check availability. Please choose the date again.',
-          );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+          setAvailability({
+            key: availabilityKey,
+            byDate: {},
+            error: 'Could not check available start dates. Please try again.',
+          });
       });
     return () => {
       active = false;
     };
-  }, [libraryId, planId, date, days, kind, retry, categoryEnabled]);
+  }, [
+    libraryId,
+    planId,
+    days,
+    hours,
+    kind,
+    retry,
+    categoryEnabled,
+    dates,
+    availabilityKey,
+  ]);
+  const availabilityError = error || currentAvailability?.error || '';
   const selected = options.options.find(
-    slot => slot.start_time === time && slot.seats_available > 0,
+    slot => slot.start_time === selectedTime && slot.seats_available > 0,
   );
   const price = plan
     ? kind === 'flex'
-      ? plan.price * (plan.daily_hours ?? 0) * days
+      ? plan.price * hours * days
       : plan.price
     : 0;
   if (services.loading || services.error || !services.enabled(category)) {
@@ -144,7 +189,7 @@ export default function PurchasePicker({
         <View style={styles.content}>
           <Text style={styles.title}>{libraryName}</Text>
           {services.loading ? (
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.primaryText} />
           ) : (
             <Text style={styles.description}>
               {services.error
@@ -157,7 +202,7 @@ export default function PurchasePicker({
               style={styles.retryAction}
               onPress={services.retry}
             >
-              <Text style={{ color: colors.primary }}>Try again</Text>
+              <Text style={{ color: colors.primaryText }}>Try again</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -236,24 +281,69 @@ export default function PurchasePicker({
             yet.
           </Text>
         )}
+        {kind === 'flex' && (
+          <View>
+            <Text style={styles.heading}>Daily access duration</Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: 8,
+                marginTop: 12,
+              }}
+            >
+              {[4, 6, 8, 12, 16, 18, 24].map(value => (
+                <TouchableOpacity
+                  key={value}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${value} hours per day`}
+                  accessibilityState={{ selected: hours === value }}
+                  onPress={() => {
+                    setHours(value);
+                    setTime(null);
+                  }}
+                  style={[styles.date, hours === value && styles.selectedDate]}
+                >
+                  <Text
+                    style={[
+                      styles.dateText,
+                      hours === value && styles.selectedDateText,
+                    ]}
+                  >
+                    {value} hours
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
         <Text style={styles.heading}>2. Choose a start date</Text>
+        {loading && plan && (
+          <Text style={styles.description}>Checking bookable start dates…</Text>
+        )}
         <ScrollView horizontal>
-          {dates.map(value => (
+          {availableDates.map(value => (
             <TouchableOpacity
               key={value}
               accessibilityRole="button"
               accessibilityLabel={`Start date ${value}`}
-              accessibilityState={{ selected: date === value }}
-              onPress={() => setDate(value)}
-              style={[styles.date, date === value && styles.selectedDate]}
+              accessibilityState={{ selected: selectedDate === value }}
+              onPress={() => {
+                setDate(value);
+                setTime(null);
+              }}
+              style={[
+                styles.date,
+                selectedDate === value && styles.selectedDate,
+              ]}
             >
               <Text
                 style={[
                   styles.dateText,
-                  date === value && styles.selectedDateText,
+                  selectedDate === value && styles.selectedDateText,
                 ]}
               >
-                {date === value && '\u2713 '}
+                {selectedDate === value && '\u2713 '}
                 {new Date(`${value}T12:00:00`).toLocaleDateString('en-IN', {
                   weekday: 'short',
                   day: 'numeric',
@@ -267,13 +357,13 @@ export default function PurchasePicker({
           <DayStepper
             days={days}
             onChange={setDays}
-            pricePerDay={plan.price * (plan.daily_hours ?? 0)}
+            pricePerDay={plan.price * hours}
             totalPrice={price}
           />
         )}
         <Text style={styles.heading}>3. Daily access hours</Text>
         {loading ? (
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryText} />
         ) : (
           options.options.map(slot => (
             <TouchableOpacity
@@ -282,38 +372,40 @@ export default function PurchasePicker({
               onPress={() => setTime(slot.start_time)}
               style={[
                 styles.slot,
-                time === slot.start_time && styles.selected,
+                selectedTime === slot.start_time && styles.selected,
                 !slot.seats_available && styles.disabled,
               ]}
             >
               <Text style={{ color: colors.text }}>
-                {slot.start_time} – {slot.end_time} daily
+                {slot.start_time} – {slot.end_time}
+                {slot.end_time <= slot.start_time ? ' (+1 day)' : ''} daily
               </Text>
               <Text style={styles.description}>
                 {slot.seats_available === 0
                   ? 'Unavailable'
                   : slot.seats_available === options.totalSeats
-                  ? 'Seats available'
-                  : 'Seats available'}
+                  ? `${slot.seats_available} seats available`
+                  : `${slot.seats_available} seats available`}
               </Text>
             </TouchableOpacity>
           ))
         )}
-        {!loading && plan && !options.options.length && (
+        {!loading && plan && !availableDates.length && !availabilityError && (
           <Text style={styles.description}>
-            No window is available for the entire selected span. A closure, plan
-            window or existing reservation may prevent this booking. Try another
-            date or a shorter Flex span.
+            No bookable start dates in the next 14 days for this plan
+            {kind === 'flex'
+              ? ' and number of days. Try fewer days or another plan.'
+              : '. Try another plan or check back later.'}
           </Text>
         )}
-        {!!error && (
+        {!!availabilityError && (
           <View accessibilityRole="alert">
-            <Text style={{ color: colors.danger }}>{error}</Text>
+            <Text style={{ color: colors.danger }}>{availabilityError}</Text>
             <TouchableOpacity
               style={styles.retryAction}
               onPress={() => setRetry(value => value + 1)}
             >
-              <Text style={{ color: colors.primary }}>Try again</Text>
+              <Text style={{ color: colors.primaryText }}>Try again</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -334,11 +426,14 @@ export default function PurchasePicker({
               libraryName,
               planId: plan!.id,
               planName: plan!.name,
-              selectedDate: date,
+              selectedDate,
               startTime: selected!.start_time,
               days: kind === 'flex' ? days : undefined,
+              hours: kind === 'flex' ? hours : undefined,
               selectedTimeLabel: `${selected!.start_time} – ${
                 selected!.end_time
+              }${
+                selected!.end_time <= selected!.start_time ? ' (+1 day)' : ''
               } daily`,
             })
           }
@@ -389,7 +484,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surface,
       borderWidth: 2,
       borderColor: colors.border,
-      borderRadius: 20,
+      borderRadius: 11,
     },
     selected: {
       borderColor: colors.primary,

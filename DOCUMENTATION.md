@@ -145,7 +145,8 @@ readify-india/
 - Owner: `readify-india`, EAS project ID set.
 - Plugins: `@react-native-google-signin/google-signin`, `expo-sqlite`,
   `react-native-maps` (Android key placeholder).
-- Bundle IDs: `com.readifyindia.app` (iOS & Android).
+- Android package / Firebase Android package name: `com.zerotham`.
+- The iOS bundle identifier is configured separately in the Xcode project.
 - `android.googleServicesFile` / iOS reverse-client for Google sign-in is
   **not configured** in app.json (expected in a later step for OAuth to work).
 

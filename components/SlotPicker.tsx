@@ -1,5 +1,6 @@
+import Text from './BrandText';
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import { useStyles } from '../hooks/useStyles';
 import { formatTime12, type SlotOption } from '../lib/libraryAvailability';
@@ -21,7 +22,7 @@ export default function SlotPicker({ options, totalSeats, loading, selectedStart
   const styles = useStyles(createStyles);
 
   if (loading) {
-    return <ActivityIndicator color={colors.primary} style={styles.loader} />;
+    return <ActivityIndicator color={colors.primaryText} style={styles.loader} />;
   }
 
   if (options.length === 0) {
@@ -70,19 +71,19 @@ const createStyles = (colors: ThemeColors) =>
     optionCard: {
       marginBottom: 10,
       padding: 14,
-      borderRadius: 13,
+      borderRadius: 11,
       borderWidth: 1,
       borderColor: colors.border,
       backgroundColor: colors.surface,
     },
     optionCardSelected: { borderColor: colors.primary, backgroundColor: colors.primaryLight },
     optionTime: { fontSize: 14, fontWeight: '700', color: colors.text },
-    optionTimeSelected: { color: colors.primary },
+    optionTimeSelected: { color: colors.primaryText },
     optionSeats: { marginTop: 4, fontSize: 12, fontWeight: '600', color: colors.success },
     optionSeatsLow: { color: colors.warning },
     emptyCard: {
       padding: 16,
-      borderRadius: 13,
+      borderRadius: 11,
       borderWidth: 1,
       borderColor: colors.border,
       backgroundColor: colors.surface,

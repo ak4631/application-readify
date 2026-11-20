@@ -24,6 +24,8 @@ jest.mock('../screens/ExploreScreen', () => {
     });
   };
 });
+jest.mock('../screens/HomeScreen', () => 'HomeFixture');
+jest.mock('../screens/MySubscriptionsScreen', () => 'MembershipFixture');
 jest.mock('../screens/BookingsHubScreen', () => 'BookingsFixture');
 jest.mock('../screens/ProfileScreen', () => 'ProfileFixture');
 
@@ -40,6 +42,16 @@ test('switching tabs preserves the existing discovery screen and its search', as
       </SafeAreaProvider>,
     );
   });
+  await act(async () => {
+    expect(navigation.getRootState()!.routes.map(route => route.name)).toEqual([
+      'Home',
+      'Explore',
+      'Bookings',
+      'Membership',
+      'Profile',
+    ]);
+    navigation.navigate('Explore');
+  });
   await act(async () =>
     screen.root.findByType(TextInput).props.onChangeText('Rohini'),
   );
@@ -50,7 +62,7 @@ test('switching tabs preserves the existing discovery screen and its search', as
     jest.runOnlyPendingTimers();
   });
   await act(async () => {
-    navigation.navigate('Home');
+    navigation.navigate('Explore');
   });
   await act(async () => {
     jest.runOnlyPendingTimers();

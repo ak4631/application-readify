@@ -1,16 +1,17 @@
+import { Fonts } from '../constants/typography';
+import Text from '../components/BrandText';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useServiceCatalog } from '../hooks/useServiceCatalog';
 import {
   ActivityIndicator,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from '../components/AppIcon';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTheme } from '../context/ThemeContext';
 import { useStyles } from '../hooks/useStyles';
@@ -266,7 +267,7 @@ export default function ExploreScreen() {
             })
           }
         >
-          <Icon name="location" size={24} color={colors.primary} />
+          <Icon name="location" size={24} color={colors.primaryText} />
           <View style={styles.locationCopy}>
             <Text style={styles.locationEyebrow}>
               {locating
@@ -282,9 +283,9 @@ export default function ExploreScreen() {
             </Text>
           </View>
           {locating ? (
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.primaryText} />
           ) : (
-            <Icon name="chevron-down" size={20} color={colors.primary} />
+            <Icon name="chevron-down" size={20} color={colors.primaryText} />
           )}
         </TouchableOpacity>
         <TouchableOpacity
@@ -293,7 +294,11 @@ export default function ExploreScreen() {
           style={styles.notificationAction}
           onPress={() => navigation.navigate('Notifications')}
         >
-          <Icon name="notifications-outline" size={22} color={colors.primary} />
+          <Icon
+            name="notifications-outline"
+            size={22}
+            color={colors.primaryText}
+          />
         </TouchableOpacity>
       </View>
       <ScrollView
@@ -308,7 +313,7 @@ export default function ExploreScreen() {
           </Text>
         )}
         <BrandHero
-          eyebrow="VRIDDHORA / MADE FOR YOUR EVERYDAY"
+          eyebrow="ZEROTHAM / MADE FOR YOUR EVERYDAY"
           title={'Find your space.\nMake it your own.'}
           subtitle="A place to focus, grow, and do your thing."
           icon="leaf-outline"
@@ -322,7 +327,7 @@ export default function ExploreScreen() {
             style={styles.searchIcon}
           />
           <TextInput
-            style={styles.searchInput}
+            style={[{ fontFamily: Fonts.body[400] }, styles.searchInput]}
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholder="Search spaces, areas or cities"
@@ -374,7 +379,7 @@ export default function ExploreScreen() {
             </TouchableOpacity>
           </View>
         ) : services.loading ? (
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryText} />
         ) : selectedCategory !== 'all' &&
           !services.loading &&
           !services.enabled(selectedCategory) ? (
@@ -389,7 +394,7 @@ export default function ExploreScreen() {
           </View>
         ) : isLoading || locating ? (
           <View style={styles.stateCard}>
-            <ActivityIndicator size="large" color={colors.primary} />
+            <ActivityIndicator size="large" color={colors.primaryText} />
             <Text style={styles.stateTitle}>Finding spaces</Text>
             <Text style={styles.stateText}>
               Please wait while we load available spaces.
@@ -401,7 +406,7 @@ export default function ExploreScreen() {
               <Icon
                 name="alert-circle-outline"
                 size={30}
-                color={colors.primary}
+                color={colors.primaryText}
               />
             </View>
             <Text style={styles.stateTitle}>Something went wrong</Text>
@@ -456,7 +461,7 @@ export default function ExploreScreen() {
                     <Icon
                       name="chevron-forward"
                       size={22}
-                      color={colors.primary}
+                      color={colors.primaryText}
                     />
                   </View>
 
@@ -484,7 +489,7 @@ export default function ExploreScreen() {
                     <Icon
                       name="arrow-forward"
                       size={14}
-                      color={colors.primary}
+                      color={colors.primaryText}
                     />
                   </View>
                 </View>
@@ -494,7 +499,7 @@ export default function ExploreScreen() {
         ) : (
           <View style={styles.noResultsCard}>
             <View style={styles.noResultsIconCircle}>
-              <Icon name="search" size={28} color={colors.primary} />
+              <Icon name="search" size={28} color={colors.primaryText} />
             </View>
             <Text style={styles.noResultsTitle}>No spaces found</Text>
             <Text style={styles.noResultsText}>
@@ -596,10 +601,10 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       minHeight: 58,
-      marginTop: -16,
-      marginHorizontal: 12,
+      marginTop: 16,
+      marginHorizontal: 0,
       marginBottom: 8,
-      elevation: 4,
+      elevation: 0,
       shadowColor: colors.primaryDark,
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.08,
@@ -620,7 +625,7 @@ const createStyles = (colors: ThemeColors) =>
     clearButton: {
       width: 28,
       height: 28,
-      borderRadius: 14,
+      borderRadius: 8,
       justifyContent: 'center',
       alignItems: 'center',
       backgroundColor: colors.border,
@@ -662,7 +667,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.subText,
       textAlign: 'center',
     },
-    selectedCategoryText: { color: colors.primary, fontWeight: '700' },
+    selectedCategoryText: { color: colors.primaryText, fontWeight: '700' },
     resultsHeader: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -673,7 +678,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: 14,
       fontSize: 13,
       fontWeight: '600',
-      color: colors.primary,
+      color: colors.primaryText,
     },
     libraryCard: {
       marginBottom: 22,
@@ -701,7 +706,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'space-between',
     },
     libraryNameContainer: { flex: 1, paddingRight: 12 },
-    libraryName: { fontSize: 18, fontWeight: '700', color: colors.text },
+    libraryName: { fontSize: 20, fontWeight: '700', color: colors.text },
     libraryCategory: {
       marginTop: 4,
       fontSize: 12,
@@ -736,7 +741,11 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: colors.border,
       justifyContent: 'space-between',
     },
-    viewDetailsText: { fontSize: 14, fontWeight: '700', color: colors.primary },
+    viewDetailsText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
     stateCard: {
       marginTop: 4,
       paddingHorizontal: 24,

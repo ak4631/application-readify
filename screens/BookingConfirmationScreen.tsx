@@ -1,14 +1,14 @@
+import Text from '../components/BrandText';
 import React from 'react';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import {
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from '../components/AppIcon';
 import QRCode from 'react-native-qrcode-svg';
 import { useTheme } from '../context/ThemeContext';
 import { useStyles } from '../hooks/useStyles';
@@ -47,7 +47,7 @@ export default function BookingConfirmationScreen() {
 
         {seatNumber ? (
           <View style={styles.seatBanner}>
-            <Icon name="body" size={20} color={colors.primary} />
+            <Icon name="body" size={20} color={colors.primaryText} />
             <View style={styles.seatBannerText}>
               <Text style={styles.seatBannerLabel}>Your seat</Text>
               <Text style={styles.seatBannerValue}>{seatNumber}</Text>
@@ -114,7 +114,7 @@ export default function BookingConfirmationScreen() {
 
         <View style={styles.infoCard}>
           <View style={styles.infoIcon}>
-            <Icon name="information" size={16} color={colors.primary} />
+            <Icon name="information" size={16} color={colors.primaryText} />
           </View>
           <View style={styles.infoContent}>
             <Text style={styles.infoTitle}>Save your Booking ID</Text>
@@ -207,7 +207,7 @@ const createStyles = (colors: ThemeColors) =>
     bookingCard: {
       marginTop: 14,
       padding: 16,
-      borderRadius: 18,
+      borderRadius: 11,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
@@ -216,7 +216,7 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 10,
       fontWeight: '800',
       letterSpacing: 0.8,
-      color: colors.primary,
+      color: colors.primaryText,
     },
     libraryName: {
       marginTop: 9,
@@ -238,7 +238,7 @@ const createStyles = (colors: ThemeColors) =>
     qrCard: {
       marginTop: 14,
       padding: 20,
-      borderRadius: 18,
+      borderRadius: 11,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
@@ -270,7 +270,7 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 12,
       fontWeight: '800',
       letterSpacing: 0.5,
-      color: colors.primary,
+      color: colors.primaryText,
     },
     qrNote: {
       marginTop: 6,
@@ -281,7 +281,7 @@ const createStyles = (colors: ThemeColors) =>
     paymentCard: {
       marginTop: 14,
       padding: 16,
-      borderRadius: 18,
+      borderRadius: 11,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
@@ -312,7 +312,7 @@ const createStyles = (colors: ThemeColors) =>
     infoCard: {
       marginTop: 14,
       padding: 12,
-      borderRadius: 14,
+      borderRadius: 11,
       backgroundColor: colors.surfaceSubtle,
       flexDirection: 'row',
       alignItems: 'center',
@@ -336,7 +336,7 @@ const createStyles = (colors: ThemeColors) =>
     primaryButton: {
       minHeight: 50,
       marginTop: 22,
-      borderRadius: 14,
+      borderRadius: 8,
       backgroundColor: colors.primary,
       justifyContent: 'center',
       alignItems: 'center',
@@ -349,7 +349,7 @@ const createStyles = (colors: ThemeColors) =>
     secondaryButton: {
       minHeight: 50,
       marginTop: 10,
-      borderRadius: 14,
+      borderRadius: 8,
       borderWidth: 1,
       borderColor: colors.border,
       backgroundColor: colors.surface,

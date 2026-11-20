@@ -1,72 +1,62 @@
-export type ThemeColors = typeof lightColors;
+import tokens from '../assets/brand/tokens.json';
 
+// Exact palette from the supplied kit. Semantic colors and dark mode are
+// application extensions: the kit does not specify either.
+export const BrandColors = tokens.colors;
 export const lightColors = {
-  primary: '#23764B',
-  primaryDark: '#185B39',
-  primaryLight: '#E5F5E9',
-
-  secondary: '#2D8555',
-
-  cyan: '#00A9E8',
-  cyanLight: '#E8F8FF',
-
-  orange: '#FF9D1E',
-  orangeLight: '#FFF4E3',
-
-  background: '#FFFFFF',
-  surface: '#FFFFFF',
-  surfaceAlt: '#EEF5EF',
-  surfaceSubtle: '#F7FBF7',
-
-  text: '#162C20',
-  subText: '#607267',
-  placeholder: '#7C8E82',
-  border: '#DDE9DF',
-
-  danger: '#DC2626',
-  dangerLight: '#FCA5A5',
-  success: '#16A34A',
-  successLight: '#DCFCE7',
-  warning: '#F59E0B',
-
-  // Fixed regardless of theme — used for text/icons placed on top of
-  // primary-colored surfaces (buttons, headers), which stay the same
-  // in both light and dark mode.
-  onPrimary: '#FFFFFF',
+  primary: BrandColors.lime,
+  primaryText: BrandColors.forest,
+  primaryDark: BrandColors['dark-green'],
+  primaryLight: BrandColors['soft-green'],
+  secondary: BrandColors.forest,
+  cyan: BrandColors.forest,
+  cyanLight: BrandColors['soft-green'],
+  orange: BrandColors.forest,
+  orangeLight: BrandColors.yellow,
+  accent: BrandColors.forest,
+  leaf: BrandColors.leaf,
+  background: BrandColors.ivory,
+  surface: BrandColors.surface,
+  surfaceAlt: BrandColors.subtle,
+  surfaceSubtle: BrandColors['soft-green'],
+  text: BrandColors.ink,
+  subText: BrandColors.muted,
+  placeholder: BrandColors.muted,
+  border: BrandColors.line,
+  inputBorder: BrandColors.muted,
+  danger: '#B42318',
+  dangerLight: '#FEE4E2',
+  success: BrandColors.forest,
+  successLight: BrandColors['soft-green'],
+  warning: '#854D0E',
+  onPrimary: BrandColors.ink,
 };
-
+export type ThemeColors = typeof lightColors;
 export const darkColors: ThemeColors = {
-  primary: '#2D8555',
-  primaryDark: '#23764B',
-  primaryLight: 'rgba(143,214,163,0.16)',
-
-  secondary: '#8FD6A3',
-
-  cyan: '#22D3EE',
-  cyanLight: 'rgba(34,211,238,0.14)',
-
-  orange: '#FBBF24',
-  orangeLight: 'rgba(251,191,36,0.14)',
-
-  background: '#101C15',
-  surface: '#17291E',
-  surfaceAlt: '#21382A',
-  surfaceSubtle: '#1B3023',
-
-  text: '#ECF8EF',
-  subText: '#ACC7B3',
-  placeholder: '#8DA998',
-  border: '#34513D',
-
-  danger: '#F87171',
-  dangerLight: '#7F1D1D',
-  success: '#4ADE80',
-  successLight: 'rgba(74,222,128,0.16)',
-  warning: '#FBBF24',
-
-  onPrimary: '#FFFFFF',
+  ...lightColors,
+  primary: '#B7D335',
+  primaryText: '#B7D335',
+  primaryDark: '#B7D335',
+  primaryLight: '#2B4026',
+  secondary: '#B7D335',
+  cyan: '#D4DDC8',
+  cyanLight: '#2B4026',
+  orange: '#F6D949',
+  orangeLight: '#3D381E',
+  background: '#131E15',
+  surface: '#1C2B1D',
+  surfaceAlt: '#253624',
+  surfaceSubtle: '#223120',
+  text: '#F7FAEE',
+  subText: '#D4DDC8',
+  placeholder: '#B9C5AE',
+  border: '#42533A',
+  inputBorder: '#9BAB8E',
+  danger: '#FDA29B',
+  dangerLight: '#55251F',
+  success: '#B7D335',
+  successLight: '#2B4026',
+  warning: '#F6D949',
+  onPrimary: '#18251A',
 };
-
-// Legacy static export — kept only for any leftover non-themed usage.
-// Screens should prefer `useTheme()` from context/ThemeContext instead.
 export const Colors = lightColors;

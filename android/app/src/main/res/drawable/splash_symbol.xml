@@ -1,0 +1,5 @@
+<!-- Square artwork includes padding for Android 12's circular splash mask. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/zerotham_splash_icon"
+    android:gravity="fill"
+    android:filter="true" />

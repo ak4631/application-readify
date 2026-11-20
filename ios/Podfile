@@ -30,5 +30,19 @@ target 'ReadifyIndia' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+
+    # MapLibre 11 links its native SDK through Swift Package Manager.
+    $MLRN.post_install(installer)
+
+    # Resource pods can declare older iOS versions than Xcode supports.
+    # Keep their minimum aligned with React Native and the app target.
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |configuration|
+        minimum = configuration.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+        if minimum && Gem::Version.new(minimum) < Gem::Version.new(min_ios_version_supported)
+          configuration.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = min_ios_version_supported
+        end
+      end
+    end
   end
 end

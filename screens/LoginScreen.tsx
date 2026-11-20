@@ -1,17 +1,19 @@
+import Text from '../components/BrandText';
 import { useAppAlert } from '../context/DialogContext';
 import BrandMark from '../components/BrandMark';
 import React, { useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
-  View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from '../components/AppIcon';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../context/ThemeContext';
 import { useStyles } from '../hooks/useStyles';
@@ -59,70 +61,79 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <TouchableOpacity
-        style={styles.backButton}
-        activeOpacity={0.7}
-        onPress={() => navigation.goBack()}
+      <KeyboardAvoidingView
+        style={styles.scroll}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <Icon name="chevron-back" size={20} color={colors.text} />
-      </TouchableOpacity>
-      <View style={styles.content}>
-        <BrandMark style={styles.logo} />
-
-        <Text style={styles.title}>Welcome Back</Text>
-
-        <Text style={styles.subtitle}>
-          Login to continue your reading journey.
-        </Text>
-
-        <InputField
-          icon="mail-outline"
-          placeholder="Email Address"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoComplete="email"
-          value={email}
-          onChangeText={setEmail}
-          editable={!loading}
-        />
-        <InputField
-          icon="lock-closed-outline"
-          placeholder="Password"
-          secureTextEntry
-          autoComplete="password"
-          value={password}
-          onChangeText={setPassword}
-          editable={!loading}
-        />
-
         <TouchableOpacity
-          style={[styles.loginButton, loading && styles.buttonDisabled]}
-          onPress={handleLogin}
-          disabled={loading}
+          style={styles.backButton}
+          activeOpacity={0.7}
+          onPress={() => navigation.goBack()}
         >
-          {loading ? (
-            <ActivityIndicator color={colors.onPrimary} />
-          ) : (
-            <Text style={styles.loginButtonText}>Login</Text>
-          )}
+          <Icon name="chevron-back" size={20} color={colors.text} />
         </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => navigation.navigate('ForgotPassword')}
-          disabled={loading}
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.forgotPassword}>Forgot Password?</Text>
-        </TouchableOpacity>
+          <BrandMark style={styles.logo} />
 
-        <TouchableOpacity
-          onPress={() => navigation.navigate('SignUp')}
-          disabled={loading}
-        >
-          <Text style={styles.createAccount}>
-            Don't have an account? Create Account
+          <Text style={styles.title}>Welcome Back</Text>
+
+          <Text style={styles.subtitle}>
+            Sign in to discover spaces and manage your bookings.
           </Text>
-        </TouchableOpacity>
-      </View>
+
+          <InputField
+            icon="mail-outline"
+            placeholder="Email Address"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            value={email}
+            onChangeText={setEmail}
+            editable={!loading}
+          />
+          <InputField
+            icon="lock-closed-outline"
+            placeholder="Password"
+            secureTextEntry
+            autoComplete="password"
+            value={password}
+            onChangeText={setPassword}
+            editable={!loading}
+          />
+
+          <TouchableOpacity
+            style={[styles.loginButton, loading && styles.buttonDisabled]}
+            onPress={handleLogin}
+            disabled={loading}
+          >
+            {loading ? (
+              <ActivityIndicator color={colors.onPrimary} />
+            ) : (
+              <Text style={styles.loginButtonText}>Login</Text>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => navigation.navigate('ForgotPassword')}
+            disabled={loading}
+          >
+            <Text style={styles.forgotPassword}>Forgot Password?</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => navigation.navigate('SignUp')}
+            disabled={loading}
+          >
+            <Text style={styles.createAccount}>
+              Don't have an account? Create Account
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -145,8 +156,10 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       alignItems: 'center',
     },
+    scroll: { flex: 1 },
     content: {
-      flex: 1,
+      flexGrow: 1,
+      paddingVertical: 24,
       justifyContent: 'center',
       paddingHorizontal: 24,
     },
@@ -171,8 +184,9 @@ const createStyles = (colors: ThemeColors) =>
     },
     loginButton: {
       width: '100%',
-      height: 56,
-      backgroundColor: colors.secondary,
+      minHeight: 56,
+      paddingVertical: 14,
+      backgroundColor: colors.primary,
       borderRadius: Radius.md,
       justifyContent: 'center',
       alignItems: 'center',

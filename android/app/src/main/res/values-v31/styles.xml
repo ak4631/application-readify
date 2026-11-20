@@ -1,0 +1,8 @@
+<resources>
+    <style name="SplashTheme" parent="AppTheme">
+        <item name="android:windowSplashScreenBackground">@color/zerotham_splash</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_symbol</item>
+        <item name="android:statusBarColor">@color/zerotham_splash</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

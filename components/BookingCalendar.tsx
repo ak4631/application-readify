@@ -1,6 +1,7 @@
+import Text from './BrandText';
 import React, { useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import Icon from 'react-native-vector-icons/Ionicons';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import Icon from './AppIcon';
 import { useTheme } from '../context/ThemeContext';
 import { dateAtDay } from '../lib/bookingDates';
 
@@ -43,7 +44,7 @@ export default function BookingCalendar({
       <Text style={[styles.title, { color: colors.text }]}>
         Your booking dates
       </Text>
-      <Text style={[styles.range, { color: colors.primary }]}>
+      <Text style={[styles.range, { color: colors.primaryText }]}>
         {label(start)} – {label(end)}
       </Text>
       <Text style={[styles.caption, { color: colors.subText }]}>
@@ -136,7 +137,7 @@ export default function BookingCalendar({
   );
 }
 const styles = StyleSheet.create({
-  card: { marginTop: 16, padding: 12, borderRadius: 20, borderWidth: 1 },
+  card: { marginTop: 16, padding: 12, borderRadius: 11, borderWidth: 1 },
   title: { fontSize: 15, fontWeight: '700' },
   range: { fontSize: 13, fontWeight: '600', marginTop: 8 },
   caption: { fontSize: 11, marginTop: 6 },

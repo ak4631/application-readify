@@ -1,3 +1,4 @@
+import Text from '../components/BrandText';
 import { useAppAlert } from '../context/DialogContext';
 import React, { useCallback, useState } from 'react';
 import {
@@ -5,7 +6,6 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -14,7 +14,7 @@ import BookingCalendar from '../components/BookingCalendar';
 import { bookingDateRange } from '../lib/bookingDates';
 import QRCode from 'react-native-qrcode-svg';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from '../components/AppIcon';
 import { useTheme } from '../context/ThemeContext';
 import { useStyles } from '../hooks/useStyles';
 import { useAuth } from '../context/AuthContext';
@@ -171,14 +171,14 @@ export default function BookingsScreen({
           <View accessibilityRole="alert" style={styles.errorCard}>
             <Text style={{ color: colors.danger }}>{loadError}</Text>
             <TouchableOpacity onPress={loadBookings} style={styles.retryAction}>
-              <Text style={{ color: colors.primary }}>Try again</Text>
+              <Text style={{ color: colors.primaryText }}>Try again</Text>
             </TouchableOpacity>
           </View>
         )}
         {isLoading ? (
           <ActivityIndicator
             size="large"
-            color={colors.primary}
+            color={colors.primaryText}
             style={styles.loader}
           />
         ) : loadError ? null : visibleBookings.length > 0 ? (
@@ -225,6 +225,23 @@ export default function BookingsScreen({
                       {booking.time_label}
                     </Text>
                   </View>
+                  {booking.payment_status === 'CREATED' &&
+                    booking.payment_method === 'OFFLINE' && (
+                      <Text style={styles.bookingDetailText}>
+                        Payment pending — pay at partner by{' '}
+                        {new Date(booking.payment_deadline!).toLocaleString(
+                          'en-IN',
+                        )}
+                        . Complete selfie verification to activate.
+                      </Text>
+                    )}
+                  {booking.payment_status === 'CAPTURED' &&
+                    booking.verification_required && (
+                      <Text style={styles.bookingDetailText}>
+                        Payment received. Present your QR at the partner
+                        location for verification and entry.
+                      </Text>
+                    )}
                   <View style={styles.expandRow}>
                     <Text style={styles.expandLabel}>
                       {expandedId === booking.id
@@ -238,7 +255,7 @@ export default function BookingsScreen({
                           : 'chevron-down'
                       }
                       size={18}
-                      color={colors.primary}
+                      color={colors.primaryText}
                     />
                   </View>
                 </TouchableOpacity>
@@ -259,7 +276,7 @@ export default function BookingsScreen({
                         <Icon
                           name="pin-outline"
                           size={13}
-                          color={colors.primary}
+                          color={colors.primaryText}
                         />
                         <Text
                           style={[
@@ -322,7 +339,11 @@ export default function BookingsScreen({
         ) : (
           <View style={styles.emptyCard}>
             <View style={styles.iconCircle}>
-              <Icon name={emptyState.icon} size={30} color={colors.primary} />
+              <Icon
+                name={emptyState.icon}
+                size={30}
+                color={colors.primaryText}
+              />
             </View>
             <Text style={styles.emptyTitle}>{emptyState.title}</Text>
             <Text style={styles.emptyText}>{emptyState.description}</Text>
@@ -350,7 +371,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: 12,
     },
     passEyebrowText: {
-      color: colors.primary,
+      color: colors.primaryText,
       fontSize: 9,
       fontWeight: '700',
       letterSpacing: 1.4,
@@ -362,7 +383,7 @@ const createStyles = (colors: ThemeColors) =>
       minHeight: 48,
       marginTop: 4,
     },
-    expandLabel: { color: colors.primary, fontSize: 12, fontWeight: '600' },
+    expandLabel: { color: colors.primaryText, fontSize: 12, fontWeight: '600' },
     errorCard: { padding: 16, gap: 12 },
     retryAction: { minHeight: 48, justifyContent: 'center' },
     qrWrap: {
@@ -407,13 +428,17 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
     },
     activeTab: { backgroundColor: colors.surface },
-    activeTabText: { fontSize: 13, fontWeight: '700', color: colors.primary },
+    activeTabText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
     tabText: { fontSize: 13, fontWeight: '600', color: colors.subText },
     loader: { marginTop: 40 },
     bookingCard: {
       marginTop: 16,
       padding: 20,
-      borderRadius: 24,
+      borderRadius: 11,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
@@ -430,7 +455,11 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.text,
       marginRight: 8,
     },
-    bookingAmount: { fontSize: 14, fontWeight: '800', color: colors.primary },
+    bookingAmount: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: colors.primaryText,
+    },
     bookingDetailRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -460,7 +489,7 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: 28,
       paddingHorizontal: 24,
       paddingVertical: 40,
-      borderRadius: 20,
+      borderRadius: 11,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
@@ -493,7 +522,7 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: 24,
       minHeight: 48,
       paddingHorizontal: 20,
-      borderRadius: 12,
+      borderRadius: 8,
       backgroundColor: colors.primary,
       justifyContent: 'center',
       alignItems: 'center',

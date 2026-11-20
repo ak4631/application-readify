@@ -1,3 +1,4 @@
+import Text from '../components/BrandText';
 import React, {
   createContext,
   useCallback,
@@ -12,12 +13,11 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
   type AlertButton,
 } from 'react-native';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from '../components/AppIcon';
 import { useTheme } from './ThemeContext';
 
 type Dialog = { title: string; message?: string; buttons: AlertButton[] };

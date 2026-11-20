@@ -37,12 +37,14 @@ export async function fetchPurchaseOptions(
   planId: string,
   date: string,
   days?: number,
+  hours?: number,
 ): Promise<SlotOptions> {
   const { data, error } = await supabase.rpc('get_purchase_options', {
     p_vendor_id: vendorId,
     p_plan_id: planId,
     p_date: date,
     p_days: days ?? null,
+    p_hours: hours ?? null,
   });
   if (error) throw error;
   return parseOptions(data as any[] | null);
@@ -67,4 +69,3 @@ export function formatTime12(time: string) {
 export function formatHours(hours: number) {
   return `${Number.isInteger(hours) ? hours : hours.toFixed(1)}h`;
 }
-

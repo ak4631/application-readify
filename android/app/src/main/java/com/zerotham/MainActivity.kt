@@ -1,4 +1,4 @@
-package com.readifyindia
+package com.zerotham
 
 import android.os.Bundle
 import androidx.core.view.WindowCompat
@@ -25,6 +25,7 @@ class MainActivity : ReactActivity() {
       DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled)
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    setTheme(R.style.AppTheme)
     super.onCreate(savedInstanceState)
     hideNavigationBar()
   }

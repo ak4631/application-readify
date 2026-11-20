@@ -30,6 +30,8 @@ export type BookingConfirmationParams = {
 
 export type MainTabParamList = {
   Home: { initialCategory?: string } | undefined;
+  Explore: { initialCategory?: string } | undefined;
+  Membership: undefined;
   Bookings: { section?: 'passes' | 'subscriptions' } | undefined;
   Profile: undefined;
 };
@@ -57,6 +59,9 @@ export type RootStackParamList = {
     category?: LibraryCategory;
   };
   Notifications: undefined;
+  Wishlist: undefined;
+  HelpSupport: undefined;
+  CategoryListing: { categoryId: LibraryCategory; categoryName: string };
   LibraryDetails: {
     libraryId: string;
     libraryName: string;

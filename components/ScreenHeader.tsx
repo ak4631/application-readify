@@ -1,9 +1,10 @@
+import Text from './BrandText';
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/Ionicons';
-import { useTheme } from '../context/ThemeContext';
+import Icon from './AppIcon';
 import { useStyles } from '../hooks/useStyles';
+import { useTheme } from '../context/ThemeContext';
 import type { ThemeColors } from '../constants/colors';
 
 type Props = {
@@ -18,8 +19,8 @@ type Props = {
 // wherever it's added.
 export default function ScreenHeader({ title, right, onBack }: Props) {
   const navigation = useNavigation<any>();
-  const { colors } = useTheme();
   const styles = useStyles(createStyles);
+  const { colors } = useTheme();
 
   return (
     <View style={styles.header}>
@@ -35,7 +36,7 @@ export default function ScreenHeader({ title, right, onBack }: Props) {
       <Text style={styles.headerTitle} numberOfLines={1}>
         {title}
       </Text>
-      {right ?? <View style={styles.headerSpacer} />}
+      {right ?? <View style={styles.rightSpacer} />}
     </View>
   );
 }
@@ -44,6 +45,9 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     header: {
       minHeight: 64,
+      backgroundColor: colors.background,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
@@ -55,7 +59,7 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: 17,
       borderWidth: 1,
       borderColor: colors.border,
-      backgroundColor: colors.primaryLight,
+      backgroundColor: colors.surface,
       justifyContent: 'center',
       alignItems: 'center',
     },
@@ -67,5 +71,5 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.text,
       textAlign: 'center',
     },
-    headerSpacer: { width: 48 },
+    rightSpacer: { width: 48, height: 48 },
   });

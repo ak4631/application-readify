@@ -1,18 +1,24 @@
+import DigitalMembershipCard from '../components/DigitalMembershipCard';
+import {
+  fetchMembershipCards,
+  type MembershipCard,
+} from '../lib/membershipCards';
+import Text from '../components/BrandText';
 import { useAppAlert } from '../context/DialogContext';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from '../components/AppIcon';
 import { useTheme } from '../context/ThemeContext';
 import { useStyles } from '../hooks/useStyles';
 import {
@@ -25,7 +31,7 @@ import type { ThemeColors } from '../constants/colors';
 const STATUS_LABEL: Record<Subscription['status'], string> = {
   pending: 'Awaiting payment',
   active: 'Active',
-  expired: 'Expired',
+  expired: 'EXPIRED',
   cancelled: 'Cancelled',
 };
 
@@ -47,12 +53,42 @@ export default function MySubscriptionsScreen({
   const styles = useStyles(createStyles);
   const Alert = useAppAlert();
 
+  const [cards, setCards] = useState<MembershipCard[]>([]);
+  const [cardError, setCardError] = useState('');
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => tick(v => v + 1), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    const refresh = () => {
+      fetchMembershipCards()
+        .then(setCards)
+        .catch(() => {});
+    };
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') refresh();
+    }, 300000);
+    const listener = AppState.addEventListener('change', state => {
+      if (state === 'active') refresh();
+    });
+    return () => {
+      clearInterval(timer);
+      listener.remove();
+    };
+  }, []);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setError] = useState('');
 
   const loadSubscriptions = useCallback(async () => {
     setError('');
+    setCardError('');
+    fetchMembershipCards()
+      .then(setCards)
+      .catch(() =>
+        setCardError('Could not refresh membership cards. Pull down to retry.'),
+      );
     try {
       const data = await fetchSubscriptions();
       setSubscriptions(data);
@@ -71,7 +107,7 @@ export default function MySubscriptionsScreen({
 
   const statusColor = (status: Subscription['status']) => {
     if (status === 'active') return colors.success;
-    if (status === 'cancelled') return colors.danger;
+    if (status === 'cancelled' || status === 'expired') return colors.danger;
     return colors.subText;
   };
 
@@ -98,6 +134,14 @@ export default function MySubscriptionsScreen({
           </View>
         )}
 
+        {cards.map(card => (
+          <DigitalMembershipCard key={card.id} card={card} />
+        ))}
+        {!!cardError && (
+          <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+            {cardError}
+          </Text>
+        )}
         {!!loadError && (
           <View accessibilityRole="alert" style={styles.errorCard}>
             <Text style={{ color: colors.danger }}>{loadError}</Text>
@@ -105,14 +149,14 @@ export default function MySubscriptionsScreen({
               onPress={loadSubscriptions}
               style={styles.retryAction}
             >
-              <Text style={{ color: colors.primary }}>Try again</Text>
+              <Text style={{ color: colors.primaryText }}>Try again</Text>
             </TouchableOpacity>
           </View>
         )}
         {isLoading ? (
           <ActivityIndicator
             size="large"
-            color={colors.primary}
+            color={colors.primaryText}
             style={styles.loader}
           />
         ) : loadError ? null : subscriptions.length > 0 ? (
@@ -128,11 +172,34 @@ export default function MySubscriptionsScreen({
                     { color: statusColor(subscription.status) },
                   ]}
                 >
-                  {STATUS_LABEL[subscription.status]}
+                  {subscription.status === 'pending' &&
+                  subscription.payment_status === 'CAPTURED'
+                    ? 'Awaiting verification'
+                    : STATUS_LABEL[subscription.status]}
                 </Text>
               </View>
 
               <Text style={styles.planName}>{subscription.plan_name}</Text>
+              <Text
+                selectable
+                style={styles.detailText}
+                accessibilityLabel={`Booking ID subscription:${subscription.id}`}
+              >
+                Booking ID: {`subscription:${subscription.id}`}
+              </Text>
+              {subscription.status === 'pending' &&
+                subscription.payment_status === 'CREATED' &&
+                subscription.payment_method === 'OFFLINE' && (
+                  <Text style={styles.detailText}>
+                    Pay at Partner by{' '}
+                    {new Date(subscription.payment_deadline!).toLocaleString(
+                      'en-IN',
+                    )}
+                    . Complete identity verification and selfie upload to
+                    activate.
+                  </Text>
+                )}
+
               {['pending', 'active'].includes(subscription.status) && (
                 <TouchableOpacity
                   onPress={event => {
@@ -161,14 +228,15 @@ export default function MySubscriptionsScreen({
                   <Text style={styles.cancelAction}>Cancel subscription</Text>
                 </TouchableOpacity>
               )}
-              {subscription.status === 'active' && (
-                <View style={styles.qrWrap}>
-                  <QRCode
-                    value={`subscription:${subscription.id}`}
-                    size={100}
-                  />
-                </View>
-              )}
+              {['active', 'pending'].includes(subscription.status) &&
+                !cards.some(card => card.target_id === subscription.id) && (
+                  <View style={styles.qrWrap}>
+                    <QRCode
+                      value={`subscription:${subscription.id}`}
+                      size={100}
+                    />
+                  </View>
+                )}
               {subscription.status === 'active' && (
                 <TouchableOpacity
                   onPress={event => {
@@ -180,7 +248,7 @@ export default function MySubscriptionsScreen({
                     });
                   }}
                 >
-                  <Text style={{ color: colors.primary }}>
+                  <Text style={{ color: colors.primaryText }}>
                     Extend today's stay
                   </Text>
                 </TouchableOpacity>
@@ -211,7 +279,11 @@ export default function MySubscriptionsScreen({
               ) : null}
               {subscription.seat_number ? (
                 <View style={styles.detailRow}>
-                  <Icon name="pin-outline" size={13} color={colors.primary} />
+                  <Icon
+                    name="pin-outline"
+                    size={13}
+                    color={colors.primaryText}
+                  />
                   <Text style={[styles.detailText, styles.seatText]}>
                     Seat {subscription.seat_number}
                   </Text>
@@ -226,7 +298,11 @@ export default function MySubscriptionsScreen({
         ) : (
           <View style={styles.emptyCard}>
             <View style={styles.iconCircle}>
-              <Icon name="ribbon-outline" size={30} color={colors.primary} />
+              <Icon
+                name="ribbon-outline"
+                size={30}
+                color={colors.primaryText}
+              />
             </View>
             <Text style={styles.emptyTitle}>No subscriptions yet</Text>
             <Text style={styles.emptyText}>Explore spaces to find a plan.</Text>
@@ -280,7 +356,7 @@ const createStyles = (colors: ThemeColors) =>
     card: {
       marginTop: 16,
       padding: 16,
-      borderRadius: 18,
+      borderRadius: 11,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
@@ -302,7 +378,7 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: 4,
       fontSize: 14,
       fontWeight: '600',
-      color: colors.primary,
+      color: colors.primaryText,
     },
     detailRow: {
       flexDirection: 'row',
@@ -326,7 +402,7 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: 28,
       paddingHorizontal: 24,
       paddingVertical: 40,
-      borderRadius: 20,
+      borderRadius: 11,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
@@ -359,7 +435,7 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: 24,
       minHeight: 48,
       paddingHorizontal: 20,
-      borderRadius: 12,
+      borderRadius: 8,
       backgroundColor: colors.primary,
       justifyContent: 'center',
       alignItems: 'center',

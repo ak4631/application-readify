@@ -1,12 +1,7 @@
+import Text from './BrandText';
 import React from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import Icon from 'react-native-vector-icons/Ionicons';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import Icon from './AppIcon';
 import { CATEGORIES, type LibraryCategory } from '../constants/categories';
 import { useTheme } from '../context/ThemeContext';
 
@@ -49,7 +44,7 @@ export default function CategoryPicker({
             style={[
               styles.card,
               {
-                backgroundColor: active ? colors.primaryDark : colors.surface,
+                backgroundColor: active ? colors.primary : colors.surface,
                 borderColor: active ? colors.primary : colors.border,
               },
             ]}
@@ -59,7 +54,7 @@ export default function CategoryPicker({
                 styles.iconTile,
                 {
                   backgroundColor: active
-                    ? colors.primary
+                    ? colors.onPrimary
                     : colors.primaryLight,
                 },
               ]}
@@ -67,7 +62,7 @@ export default function CategoryPicker({
               <Icon
                 name={item.icon}
                 size={25}
-                color={active ? colors.onPrimary : colors.primary}
+                color={active ? colors.primary : colors.primaryText}
               />
             </View>
             <Text
@@ -99,23 +94,23 @@ export default function CategoryPicker({
   );
 }
 const styles = StyleSheet.create({
-  row: { gap: 10, paddingTop: 18, paddingBottom: 6 },
+  row: { gap: 10, paddingTop: 16, paddingBottom: 8, alignItems: 'stretch' },
   iconTile: {
     width: 46,
     height: 46,
-    borderRadius: 16,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
   card: {
     minWidth: 116,
-    minHeight: 136,
+    minHeight: 144,
     padding: 14,
     borderWidth: 1,
-    borderRadius: 22,
+    borderRadius: 11,
     gap: 8,
   },
-  label: { fontSize: 14, fontWeight: '700' },
+  label: { fontSize: 14, lineHeight: 20, fontWeight: '700' },
   status: { minHeight: 16 },
   caption: { fontSize: 11 },
 });

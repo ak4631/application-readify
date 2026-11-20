@@ -1,5 +1,7 @@
+import { Fonts } from '../constants/typography';
+import Text from '../components/BrandText';
 import { useAppAlert } from '../context/DialogContext';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   useNavigation,
   useRoute,
@@ -11,7 +13,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   TouchableOpacity,
   View,
@@ -20,13 +21,14 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from '../components/AppIcon';
 import { useTheme } from '../context/ThemeContext';
 import { useStyles } from '../hooks/useStyles';
 import { Radius } from '../constants/radius';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import ListingImage from '../components/ListingImage';
+import WishlistButton from '../components/WishlistButton';
 import { useServiceCatalog } from '../hooks/useServiceCatalog';
 import { categoryName, type LibraryCategory } from '../constants/categories';
 import { fetchPlans, type Plan } from '../lib/plans';
@@ -111,39 +113,43 @@ export default function LibraryDetailsScreen() {
     });
   };
 
-  useEffect(() => {
-    let isMounted = true;
+  useFocusEffect(
+    useCallback(() => {
+      let isMounted = true;
+      setIsLoading(true);
+      setPlans([]);
 
-    supabase
-      .from('published_listings')
-      .select(
-        'id, name, category, description, address_line_1, address_line_2, locality, city, state, postal_code, image_url, average_rating, review_count',
-      )
-      .eq('id', libraryId)
-      .single()
-      .then(({ data }) => {
-        if (isMounted) {
-          setLibrary((data as Library) ?? null);
-          setIsLoading(false);
-        }
-      });
+      supabase
+        .from('published_listings')
+        .select(
+          'id, name, category, description, address_line_1, address_line_2, locality, city, state, postal_code, image_url, average_rating, review_count',
+        )
+        .eq('id', libraryId)
+        .single()
+        .then(({ data }) => {
+          if (isMounted) {
+            setLibrary((data as Library) ?? null);
+            setIsLoading(false);
+          }
+        });
 
-    fetchPlans(libraryId)
-      .then(data => {
-        if (isMounted) {
-          setPlans(data);
-        }
-      })
-      .catch(() => {
-        if (isMounted) {
-          setPlans([]);
-        }
-      });
+      fetchPlans(libraryId)
+        .then(data => {
+          if (isMounted) {
+            setPlans(data);
+          }
+        })
+        .catch(() => {
+          if (isMounted) {
+            setPlans([]);
+          }
+        });
 
-    return () => {
-      isMounted = false;
-    };
-  }, [libraryId]);
+      return () => {
+        isMounted = false;
+      };
+    }, [libraryId]),
+  );
 
   const loadReviews = useCallback(() => {
     setIsLoadingReviews(true);
@@ -254,6 +260,7 @@ export default function LibraryDetailsScreen() {
 
           <View style={styles.headerSection}>
             <Text style={styles.title}>{libraryName}</Text>
+            <WishlistButton vendorId={libraryId} />
             <View style={styles.ratingRow}>
               <Icon name="star" size={14} color={colors.warning} />
               <Text style={styles.rating}>
@@ -264,7 +271,7 @@ export default function LibraryDetailsScreen() {
             {isLoading ? (
               <ActivityIndicator
                 style={styles.locationLoader}
-                color={colors.primary}
+                color={colors.primaryText}
               />
             ) : (
               location.length > 0 && (
@@ -316,7 +323,7 @@ export default function LibraryDetailsScreen() {
               styles={styles}
             />
             <TextInput
-              style={styles.reviewInput}
+              style={[{ fontFamily: Fonts.body[400] }, styles.reviewInput]}
               placeholder="Share your experience (optional)"
               placeholderTextColor={colors.placeholder}
               value={reviewText}
@@ -344,7 +351,7 @@ export default function LibraryDetailsScreen() {
 
           {isLoadingReviews ? (
             <ActivityIndicator
-              color={colors.primary}
+              color={colors.primaryText}
               style={styles.reviewsLoader}
             />
           ) : reviews.length > 0 ? (
@@ -444,7 +451,7 @@ const createStyles = (colors: ThemeColors) =>
     chooseButton: {
       minHeight: 52,
       paddingHorizontal: 18,
-      borderRadius: 16,
+      borderRadius: 8,
       backgroundColor: colors.primary,
       flexDirection: 'row',
       alignItems: 'center',
@@ -503,14 +510,14 @@ const createStyles = (colors: ThemeColors) =>
     infoCard: {
       flex: 1,
       minHeight: 76,
-      borderRadius: 20,
+      borderRadius: 11,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
       justifyContent: 'center',
       alignItems: 'center',
     },
-    infoValue: { fontSize: 17, fontWeight: '700', color: colors.primary },
+    infoValue: { fontSize: 17, fontWeight: '700', color: colors.primaryText },
     infoLabel: { marginTop: 4, fontSize: 11, color: colors.subText },
     sectionTitle: {
       marginTop: 28,
@@ -553,7 +560,7 @@ const createStyles = (colors: ThemeColors) =>
     addressCard: {
       marginHorizontal: 20,
       padding: 16,
-      borderRadius: 20,
+      borderRadius: 11,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
@@ -563,7 +570,7 @@ const createStyles = (colors: ThemeColors) =>
     reviewFormCard: {
       marginHorizontal: 20,
       padding: 16,
-      borderRadius: 20,
+      borderRadius: 11,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
@@ -587,7 +594,7 @@ const createStyles = (colors: ThemeColors) =>
     reviewSubmitButton: {
       height: 44,
       marginTop: 12,
-      borderRadius: 10,
+      borderRadius: 8,
       backgroundColor: colors.primary,
       justifyContent: 'center',
       alignItems: 'center',
@@ -603,7 +610,7 @@ const createStyles = (colors: ThemeColors) =>
       marginHorizontal: 20,
       marginTop: 12,
       padding: 14,
-      borderRadius: 20,
+      borderRadius: 11,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
@@ -659,6 +666,6 @@ const createStyles = (colors: ThemeColors) =>
     subscribeButtonText: {
       fontSize: 16,
       fontWeight: '700',
-      color: colors.primary,
+      color: colors.primaryText,
     },
   });

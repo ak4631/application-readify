@@ -9,6 +9,7 @@ import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { DialogProvider } from './context/DialogContext';
 import AppNavigator from './navigation/AppNavigator';
+import { PushProvider } from './context/PushContext';
 
 function AppContent() {
   const { mode } = useTheme();
@@ -20,7 +21,9 @@ function AppContent() {
       />
       <DialogProvider>
         <AuthProvider>
-          <AppNavigator />
+          <PushProvider>
+            <AppNavigator />
+          </PushProvider>
         </AuthProvider>
       </DialogProvider>
     </>

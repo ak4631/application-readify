@@ -7,7 +7,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from './AppIcon';
 import { CATEGORIES } from '../constants/categories';
 import { useTheme } from '../context/ThemeContext';
 
@@ -39,7 +39,7 @@ export default function ListingImage({
             'business-outline'
           }
           size={40}
-          color={colors.primary}
+          color={colors.primaryText}
         />
       </View>
     </View>
@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
   iconTile: {
     width: 72,
     height: 72,
-    borderRadius: 24,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 1,
