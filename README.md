@@ -95,3 +95,16 @@ To learn more about React Native, take a look at the following resources:
 - [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
 - [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
 - [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+
+## Query efficiency and deployment
+
+The mobile app keeps Supabase Auth; application data and RPC calls use the backend adapter in `lib/backend-data.ts`. Deploy the accompanying backend changes before releasing this app: the data endpoint must accept `offset` and `search`, and membership cards must accept `limit` and `offset`. These API changes need no new SQL migration.
+
+- Availability waits 200 ms after selection changes, runs at most two per-date calculations concurrently, and aborts the superseded batch on a change or screen blur. All fourteen dates are still checked to preserve the calendar's bookable-date rules; availability results are not cached.
+- Successful reads use a bounded in-memory cache (100 entries), with concurrent identical requests sharing one promise. Catalog data lasts 60 seconds, plans 30 seconds, and most other reads 15 seconds. Booking-profile checks last 30 seconds. Private cache keys include the session token; nothing is persisted to device storage. Auth identity changes and mutations clear the cache, and reads started before invalidation cannot repopulate it. Pull-to-refresh for passes explicitly clears it.
+- Polls run only on a focused screen while the app is active, wait for completion before scheduling another request, and pause on blur/background. Payment checks stop for captured, expired, cancelled and refunded orders; failures back off up to 60 seconds. Order status and availability remain uncached. Payment verification uses the same bounded network timeout as other API calls.
+- Directory pages contain 30 cards and search directory data on the server after a 250 ms debounce. Nearby search continues filtering the loaded distance-ordered pages on-device, with Load more available. Category/map initial discovery waits for the saved location instead of querying both the default directory/center and saved location.
+- Reviews load 20 rows at a time, notifications 30, and membership cards 50. Load more retains access to older rows. Notifications refresh the newest page and retain previously loaded history. Tied timestamps/names use IDs for stable ordering.
+- Banner eligibility waits for Home's location lookup. Push registration shares in-flight writes and skips an unchanged token for six hours, while token changes/sign-out still register/unregister immediately.
+
+`npm test -- --runInBand` covers cancellation, concurrency, foreground polling, terminal payments, pagination and cache isolation. Run `npx tsc --noEmit` for the TypeScript check. Backend tests cover search/pagination before limits and customer isolation. Native device testing and live Supabase timing/memory comparisons are still needed to measure production impact.

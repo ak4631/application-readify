@@ -10,6 +10,8 @@ let mockCatalogError = false;
 let mockEnabledCategories = ['library'];
 const mockRetry = jest.fn();
 jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (callback: () => void) =>
+    require('react').useEffect(callback, [callback]),
   useNavigation: () => ({ goBack: jest.fn() }),
   useRoute: () => ({
     params: {

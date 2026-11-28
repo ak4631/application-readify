@@ -10,13 +10,20 @@ export type Review = {
   owner_reply: string | null;
 };
 
-export async function fetchReviews(vendorId: string): Promise<Review[]> {
+export async function fetchReviews(
+  vendorId: string,
+  page = 1,
+): Promise<Review[]> {
   const { data, error } = await supabase
     .from('listing_reviews')
     .select(
       'id, vendor_id, rating, review_text, user_name, created_at, owner_reply',
     )
-    .eq('vendor_id', vendorId);
+    .eq('vendor_id', vendorId)
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(20)
+    .offset((page - 1) * 20);
 
   if (error) {
     throw error;

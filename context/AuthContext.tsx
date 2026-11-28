@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { invalidateReads } from '../lib/readCache';
 
 export type Profile = {
   id: string;
@@ -46,29 +47,62 @@ export function AuthProvider({ children }: PropsWithChildren) {
   };
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setInitializing(false);
-      if (data.session) {
-        loadProfile(data.session.user.id);
-      }
-    });
+    let active = true;
+    let authChanged = false;
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active || authChanged) return;
+        setSession(data.session);
+        setInitializing(false);
+      })
+      .catch(() => {
+        if (active) setInitializing(false);
+      });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      if (!active) return;
+      authChanged = true;
       setSession(newSession);
-      if (newSession) {
-        loadProfile(newSession.user.id);
-      } else {
-        setProfile(null);
-      }
+      setInitializing(false);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
+  const userId = session?.user.id;
+  useEffect(() => {
+    let active = true;
+    invalidateReads();
+    setProfile(null);
+    if (userId) {
+      // Defer API work until after the Supabase auth notification completes.
+      Promise.resolve(
+        supabase
+          .from('profiles')
+          .select('id, full_name, avatar_url, role, is_active')
+          .eq('id', userId)
+          .single(),
+      )
+        .then(({ data }) => {
+          if (active) setProfile((data as Profile) ?? null);
+        })
+        .catch(() => {
+          /* Profile failures must not prevent browsing. */
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
   const refreshProfile = async () => {
+    invalidateReads();
     if (session) {
       await loadProfile(session.user.id);
     }

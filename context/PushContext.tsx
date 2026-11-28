@@ -47,6 +47,16 @@ export function PushProvider({ children }: PropsWithChildren) {
   const [version, setVersion] = useState(0);
   const currentToken = useRef<string | null>(null);
   const disconnected = useRef(false);
+  const registered = useRef<{
+    userId: string;
+    token: string;
+    at: number;
+  } | null>(null);
+  const registering = useRef<{
+    userId: string;
+    token: string;
+    promise: Promise<void>;
+  } | null>(null);
   const retry = useCallback(() => setVersion(value => value + 1), []);
   const disconnect = useCallback(async () => {
     if (!pushSupported) return;
@@ -69,6 +79,7 @@ export function PushProvider({ children }: PropsWithChildren) {
     } catch (error) {
       if (!serverRemoved) throw error;
     }
+    registered.current = null;
     currentToken.current = null;
     setToken(null);
     setStatus('idle');
@@ -76,6 +87,8 @@ export function PushProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (!pushSupported || initializing) return;
     if (!userId) {
+      registered.current = null;
+      currentToken.current = null;
       setToken(null);
       setStatus('idle');
       deletePushToken().catch(() => {});
@@ -92,14 +105,35 @@ export function PushProvider({ children }: PropsWithChildren) {
       if (!active || disconnected.current) return;
       currentToken.current = value;
       setToken(value);
-      const result = await supabase.rpc('register_customer_push_token', {
-        p_token: value,
-      });
-      if (result.error) throw result.error;
-      if (active && !disconnected.current) {
-        currentToken.current = value;
-        setToken(value);
-        setStatus('enabled');
+      if (
+        registered.current?.userId === userId &&
+        registered.current.token === value &&
+        Date.now() - registered.current.at < 6 * 60 * 60 * 1000
+      ) {
+        if (active) setStatus('enabled');
+        return;
+      }
+      const ongoing = registering.current;
+      const promise =
+        ongoing?.userId === userId && ongoing.token === value
+          ? ongoing.promise
+          : (async () => {
+              const result = await supabase.rpc(
+                'register_customer_push_token',
+                { p_token: value },
+              );
+              if (result.error) throw result.error;
+            })();
+      registering.current = { userId, token: value, promise };
+      try {
+        await promise;
+        if (active && !disconnected.current) {
+          registered.current = { userId, token: value, at: Date.now() };
+          setStatus('enabled');
+        }
+      } finally {
+        if (registering.current?.promise === promise)
+          registering.current = null;
       }
     };
     const enable = async () => {

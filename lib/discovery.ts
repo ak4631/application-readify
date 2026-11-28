@@ -28,15 +28,20 @@ export async function fetchNearbyVendors(params: {
   radiusKm?: number;
   limit?: number;
   offset?: number;
+  signal?: AbortSignal;
 }): Promise<NearbyVendor[]> {
-  const { data, error } = await supabase.rpc('nearby_vendors', {
-    p_latitude: params.latitude,
-    p_longitude: params.longitude,
-    p_category: params.category ?? null,
-    p_radius_km: params.radiusKm ?? 10,
-    p_limit: params.limit ?? 20,
-    p_offset: params.offset ?? 0,
-  });
+  const { data, error } = await supabase.rpc(
+    'nearby_vendors',
+    {
+      p_latitude: params.latitude,
+      p_longitude: params.longitude,
+      p_category: params.category ?? null,
+      p_radius_km: params.radiusKm ?? 10,
+      p_limit: params.limit ?? 20,
+      p_offset: params.offset ?? 0,
+    },
+    { signal: params.signal },
+  );
 
   if (error) {
     throw error;
@@ -47,6 +52,7 @@ export async function fetchNearbyVendors(params: {
     latitude: Number(row.latitude),
     longitude: Number(row.longitude),
     distance_km: Number(row.distance_km),
-    average_rating: row.average_rating != null ? Number(row.average_rating) : null,
+    average_rating:
+      row.average_rating != null ? Number(row.average_rating) : null,
   })) as NearbyVendor[];
 }

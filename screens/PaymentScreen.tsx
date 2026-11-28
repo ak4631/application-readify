@@ -3,7 +3,6 @@ import { useAppAlert } from '../context/DialogContext';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  AppState,
   Linking,
   ScrollView,
   StyleSheet,
@@ -15,6 +14,9 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import RazorpayCheckout, { type RazorpayError } from 'react-native-razorpay';
 import Icon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
+import { useForegroundPolling } from '../hooks/useForegroundPolling';
+import { invalidateReads } from '../lib/readCache';
+import { fetchBookingDetails } from '../lib/bookingDetails';
 import { useTheme } from '../context/ThemeContext';
 import { useStyles } from '../hooks/useStyles';
 import type { ThemeColors } from '../constants/colors';
@@ -40,6 +42,27 @@ export default function PaymentScreen() {
   const styles = useStyles(createStyles);
   const Alert = useAppAlert();
   const params = route.params;
+  const [detailsReady, setDetailsReady] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [profileAttempt, setProfileAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setProfileError('');
+    setDetailsReady(false);
+    fetchBookingDetails()
+      .then(details => {
+        if (!active) return;
+        if (details.complete) setDetailsReady(true);
+        else navigation.replace('CompleteProfile', { booking: params });
+      })
+      .catch((error: Error) => {
+        if (active)
+          setProfileError(error.message || 'Could not check your profile.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [navigation, params, profileAttempt]);
   const [methods, setMethods] = useState<PaymentMethods | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<
     'ONLINE' | 'OFFLINE' | null
@@ -56,6 +79,7 @@ export default function PaymentScreen() {
   const orderRef = useRef<CheckoutOrder | null>(null);
   const finished = useRef(false);
   const checking = useRef(false);
+  const pollFailures = useRef(0);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -70,7 +94,16 @@ export default function PaymentScreen() {
     try {
       const current = await fetchCheckoutStatus(target.id);
       if (!mounted.current) return;
+      pollFailures.current = 0;
       setStatus(current);
+      if (
+        ['CAPTURED', 'EXPIRED', 'CANCELLED', 'REFUNDED'].includes(
+          current.status,
+        )
+      )
+        invalidateReads();
+      if (['EXPIRED', 'CANCELLED', 'REFUNDED'].includes(current.status))
+        finished.current = true;
       if (current.status === 'CAPTURED') {
         finished.current = true;
         if (params.kind === 'subscription')
@@ -113,6 +146,7 @@ export default function PaymentScreen() {
           'This reservation has expired or was cancelled. Return to availability to start a new checkout.',
         );
     } catch {
+      pollFailures.current += 1;
       if (mounted.current)
         setMessage(
           'Could not verify payment yet. Check again before starting another payment.',
@@ -121,22 +155,20 @@ export default function PaymentScreen() {
       checking.current = false;
     }
   }, [order, params, navigation]);
-  useEffect(() => {
-    if (!order) return;
-    const timer = setInterval(() => {
-      if (AppState.currentState === 'active') check();
-    }, 5000);
-    const listener = AppState.addEventListener('change', state => {
-      if (state === 'active') check();
-    });
-    check();
-    return () => {
-      clearInterval(timer);
-      listener.remove();
-    };
-  }, [order, check]);
+  useForegroundPolling(
+    async () => {
+      await check();
+      return Math.min(60_000, 5000 * 2 ** Math.min(pollFailures.current, 4));
+    },
+    5000,
+    !!order &&
+      !['CAPTURED', 'EXPIRED', 'CANCELLED', 'REFUNDED'].includes(
+        status?.status ?? '',
+      ),
+  );
   useEffect(() => {
     let active = true;
+    if (!detailsReady) return;
     fetchPaymentMethods()
       .then(value => {
         if (!active) return;
@@ -156,10 +188,10 @@ export default function PaymentScreen() {
     return () => {
       active = false;
     };
-  }, [prepareAttempt]);
+  }, [prepareAttempt, detailsReady]);
   // Prepare the server-priced reservation before enabling the payment action.
   useEffect(() => {
-    if (!paymentMethod) return;
+    if (!detailsReady || !paymentMethod) return;
     let active = true;
     setPreparing(true);
     setPrepareError('');
@@ -185,6 +217,11 @@ export default function PaymentScreen() {
     )
       .then(prepared => {
         if (!active) return;
+        if (orderRef.current?.id !== prepared.id) {
+          finished.current = false;
+          pollFailures.current = 0;
+          setStatus(null);
+        }
         orderRef.current = prepared;
         setOrder(prepared);
       })
@@ -201,7 +238,7 @@ export default function PaymentScreen() {
     return () => {
       active = false;
     };
-  }, [params, prepareAttempt, paymentMethod]);
+  }, [params, prepareAttempt, paymentMethod, detailsReady]);
 
   async function start() {
     if (!order || order.status !== 'CREATED' || busy || preparing) return;
@@ -281,6 +318,33 @@ export default function PaymentScreen() {
         year: 'numeric',
       })
     : 'Today';
+  if (!detailsReady)
+    return (
+      <SafeAreaView style={styles.container}>
+        <ScreenHeader title="Review & pay" />
+        <View style={styles.content}>
+          {profileError ? (
+            <>
+              <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+                {profileError}
+              </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.secondaryAction}
+                onPress={() => setProfileAttempt(value => value + 1)}
+              >
+                <Text style={{ color: colors.text }}>Retry profile check</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <ActivityIndicator
+              accessibilityLabel="Checking profile"
+              color={colors.primaryText}
+            />
+          )}
+        </View>
+      </SafeAreaView>
+    );
   return (
     <SafeAreaView style={styles.container}>
       <ScreenHeader title="Review & pay" />

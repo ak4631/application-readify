@@ -8,6 +8,8 @@ import { fetchPurchaseOptions } from '../lib/libraryAvailability';
 import DayStepper from '../components/DayStepper';
 
 jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (callback: () => void) =>
+    require('react').useEffect(callback, [callback]),
   useNavigation: () => ({ goBack: jest.fn() }),
   useRoute: () => ({
     params: { libraryId: 'venue', libraryName: 'Venue', category: 'library' },
@@ -69,15 +71,23 @@ const reviewButton = (screen: Renderer.ReactTestRenderer) =>
     )!;
 
 beforeEach(() => {
+  jest.useFakeTimers();
   jest.clearAllMocks();
   jest.mocked(fetchPlans).mockResolvedValue([flexPlan]);
   jest.mocked(fetchPurchaseOptions).mockResolvedValue(available);
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 test('selected date has a solid contrasting fill, white text and selected accessibility state in dark mode', async () => {
   let screen!: Renderer.ReactTestRenderer;
   await act(async () => {
     screen = Renderer.create(<PurchasePicker kind="flex" />);
+  });
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(250);
   });
   const dates = () =>
     screen.root
@@ -121,6 +131,9 @@ test('hides dates with no full-span window or no seats and selects the first boo
   await act(async () => {
     screen = Renderer.create(<PurchasePicker kind="flex" />);
   });
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(250);
+  });
   expect(
     startDates(screen).some(
       button => button.props.accessibilityLabel === `Start date ${firstDate}`,
@@ -151,7 +164,13 @@ test('rechecks the whole Flex span and removes dates when the day count changes'
   await act(async () => {
     screen = Renderer.create(<PurchasePicker kind="flex" />);
   });
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(250);
+  });
   await act(async () => screen.root.findByType(DayStepper).props.onChange(2));
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(250);
+  });
   expect(
     startDates(screen).some(
       button => button.props.accessibilityLabel === `Start date ${firstDate}`,
@@ -164,6 +183,7 @@ test('rechecks the whole Flex span and removes dates when the day count changes'
     expect.any(String),
     2,
     4,
+    expect.any(AbortSignal),
   );
   expect(reviewButton(screen).props.disabled).toBe(true);
   await act(async () => screen.unmount());
@@ -183,6 +203,9 @@ test('shows an empty state and blocks checkout when no subscription start dates 
   await act(async () => {
     screen = Renderer.create(<PurchasePicker kind="subscription" />);
   });
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(250);
+  });
   expect(startDates(screen)).toHaveLength(0);
   expect(JSON.stringify(screen.toJSON())).toContain('No bookable start dates');
   expect(reviewButton(screen).props.disabled).toBe(true);
@@ -192,6 +215,7 @@ test('shows an empty state and blocks checkout when no subscription start dates 
     expect.any(String),
     undefined,
     undefined,
+    expect.any(AbortSignal),
   );
   await act(async () => screen.unmount());
 });
@@ -201,6 +225,9 @@ test('failed availability checks do not display unverified dates', async () => {
   let screen!: Renderer.ReactTestRenderer;
   await act(async () => {
     screen = Renderer.create(<PurchasePicker kind="flex" />);
+  });
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(250);
   });
   expect(startDates(screen)).toHaveLength(0);
   expect(JSON.stringify(screen.toJSON())).toContain(
@@ -225,10 +252,19 @@ test('ignores a slower response for the previous span after the days change agai
   await act(async () => {
     screen = Renderer.create(<PurchasePicker kind="flex" />);
   });
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(250);
+  });
   await act(async () => screen.root.findByType(DayStepper).props.onChange(2));
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(250);
+  });
   expect(startDates(screen)).toHaveLength(0);
   expect(reviewButton(screen).props.disabled).toBe(true);
   await act(async () => screen.root.findByType(DayStepper).props.onChange(3));
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(250);
+  });
   await act(async () => completePrevious());
   expect(startDates(screen)).toHaveLength(0);
   expect(reviewButton(screen).props.disabled).toBe(true);
@@ -240,6 +276,9 @@ test('changing daily hours recalculates full-span availability, clears the time 
   await act(async () => {
     screen = Renderer.create(<PurchasePicker kind="flex" />);
   });
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(250);
+  });
   const hours = screen.root
     .findAllByType(TouchableOpacity)
     .filter(button =>
@@ -250,6 +289,9 @@ test('changing daily hours recalculates full-span availability, clears the time 
     button => button.props.accessibilityLabel === '6 hours per day',
   )!;
   await act(async () => chooseSix.props.onPress());
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(250);
+  });
   expect(chooseSix.props.accessibilityState.selected).toBe(true);
   expect(
     jest

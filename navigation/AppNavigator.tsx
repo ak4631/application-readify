@@ -22,6 +22,7 @@ import NotificationsScreen from '../screens/NotificationsScreen';
 import LibraryDetailsScreen from '../screens/LibraryDetailsScreen';
 import BookingScreen from '../screens/BookingScreen';
 import PaymentScreen from '../screens/PaymentScreen';
+import CompleteProfileScreen from '../screens/CompleteProfileScreen';
 import ExtensionScreen from '../screens/ExtensionScreen';
 import BookingConfirmationScreen from '../screens/BookingConfirmationScreen';
 import MainTabs from './MainTabs';
@@ -40,9 +41,11 @@ export default function AppNavigator() {
   const [hasOnboarded, setHasOnboarded] = useState<boolean | null>(null);
 
   useEffect(() => {
-    AsyncStorage.getItem(HAS_ONBOARDED_KEY).then(value => {
-      setHasOnboarded(value === 'true');
-    });
+    AsyncStorage.getItem(HAS_ONBOARDED_KEY)
+      .then(value => {
+        setHasOnboarded(value === 'true');
+      })
+      .catch(() => setHasOnboarded(false));
   }, []);
 
   useEffect(() => {
@@ -113,6 +116,10 @@ export default function AppNavigator() {
             />
             <Stack.Screen name="Booking" component={BookingScreen} />
             <Stack.Screen name="Payment" component={PaymentScreen} />
+            <Stack.Screen
+              name="CompleteProfile"
+              component={CompleteProfileScreen}
+            />
             <Stack.Screen name="Extension" component={ExtensionScreen} />
             <Stack.Screen
               name="BookingConfirmation"

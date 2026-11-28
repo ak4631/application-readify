@@ -95,6 +95,8 @@ export default function LibraryDetailsScreen() {
   const services = useServiceCatalog();
   const [library, setLibrary] = useState<Library | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [detailsError, setDetailsError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [isLoadingReviews, setIsLoadingReviews] = useState(true);
@@ -117,20 +119,45 @@ export default function LibraryDetailsScreen() {
     useCallback(() => {
       let isMounted = true;
       setIsLoading(true);
+      setDetailsError('');
+      setLibrary(null);
       setPlans([]);
 
-      supabase
-        .from('published_listings')
-        .select(
-          'id, name, category, description, address_line_1, address_line_2, locality, city, state, postal_code, image_url, average_rating, review_count',
-        )
-        .eq('id', libraryId)
-        .single()
-        .then(({ data }) => {
-          if (isMounted) {
-            setLibrary((data as Library) ?? null);
-            setIsLoading(false);
-          }
+      Promise.resolve(
+        supabase
+          .from('published_listings')
+          .select(
+            'id, name, category, description, address_line_1, address_line_2, locality, city, state, postal_code, image_url, average_rating, review_count',
+          )
+          .eq('id', libraryId)
+          .single(),
+      )
+        .then(({ data, error }) => {
+          if (error || !data)
+            throw new Error('Could not load this listing. Please try again.');
+          if (!isMounted) return;
+          // PostgreSQL decimals arrive as JSON strings through the backend.
+          // A TypeScript cast does not turn them into runtime numbers.
+          const rating =
+            data.average_rating == null || data.average_rating === ''
+              ? null
+              : Number(data.average_rating);
+          const reviewCount = Number(data.review_count);
+          setLibrary({
+            ...data,
+            average_rating:
+              rating !== null && Number.isFinite(rating) ? rating : null,
+            review_count: Number.isFinite(reviewCount)
+              ? Math.max(0, Math.trunc(reviewCount))
+              : 0,
+          } as Library);
+        })
+        .catch(() => {
+          if (isMounted)
+            setDetailsError('Could not load this listing. Please try again.');
+        })
+        .finally(() => {
+          if (isMounted) setIsLoading(false);
         });
 
       fetchPlans(libraryId)
@@ -148,20 +175,60 @@ export default function LibraryDetailsScreen() {
       return () => {
         isMounted = false;
       };
-    }, [libraryId]),
+      // Retrying repeats the focused listing request.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [libraryId, loadAttempt]),
   );
 
+  const [reviewPage, setReviewPage] = useState(1);
+  const [hasMoreReviews, setHasMoreReviews] = useState(false);
+  const [loadingMoreReviews, setLoadingMoreReviews] = useState(false);
+  const reviewGeneration = useRef(0);
+  const moreReviewsBusy = useRef(false);
+  const loadMoreReviews = async () => {
+    if (moreReviewsBusy.current) return;
+    moreReviewsBusy.current = true;
+    const generation = reviewGeneration.current;
+    setLoadingMoreReviews(true);
+    try {
+      const rows = await fetchReviews(libraryId, reviewPage + 1);
+      if (generation !== reviewGeneration.current) return;
+      setReviews(current => [
+        ...new Map([...current, ...rows].map(row => [row.id, row])).values(),
+      ]);
+      setReviewPage(page => page + 1);
+      setHasMoreReviews(rows.length === 20);
+    } catch {
+      Alert.alert('Could not load more reviews', 'Please try again.');
+    } finally {
+      moreReviewsBusy.current = false;
+      setLoadingMoreReviews(false);
+    }
+  };
   const loadReviews = useCallback(() => {
+    const generation = ++reviewGeneration.current;
     setIsLoadingReviews(true);
     fetchReviews(libraryId)
-      .then(setReviews)
-      .catch(() => setReviews([]))
-      .finally(() => setIsLoadingReviews(false));
+      .then(rows => {
+        if (generation !== reviewGeneration.current) return;
+        setReviews(rows);
+        setReviewPage(1);
+        setHasMoreReviews(rows.length === 20);
+      })
+      .catch(() => {
+        if (generation === reviewGeneration.current) setReviews([]);
+      })
+      .finally(() => {
+        if (generation === reviewGeneration.current) setIsLoadingReviews(false);
+      });
   }, [libraryId]);
 
   useFocusEffect(
     useCallback(() => {
       loadReviews();
+      return () => {
+        reviewGeneration.current += 1;
+      };
     }, [loadReviews]),
   );
 
@@ -268,6 +335,11 @@ export default function LibraryDetailsScreen() {
                 {library?.review_count === 1 ? '' : 's'}
               </Text>
             </View>
+            {!!detailsError && (
+              <Text accessibilityRole="alert" style={styles.loadError}>
+                {detailsError}
+              </Text>
+            )}
             {isLoading ? (
               <ActivityIndicator
                 style={styles.locationLoader}
@@ -387,6 +459,17 @@ export default function LibraryDetailsScreen() {
               No reviews yet. Be the first to share your experience.
             </Text>
           )}
+          {hasMoreReviews && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={loadMoreReviews}
+              disabled={loadingMoreReviews}
+            >
+              <Text style={{ color: colors.primaryText }}>
+                {loadingMoreReviews ? 'Loading…' : 'Load more reviews'}
+              </Text>
+            </TouchableOpacity>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
       <View style={styles.bookingBar}>
@@ -395,21 +478,25 @@ export default function LibraryDetailsScreen() {
             {categoryName(library?.category)}
           </Text>
           <Text style={styles.addressText}>
-            {services.error
+            {detailsError || services.error
               ? 'Could not check availability'
               : 'Explore access plans'}
           </Text>
         </View>
         <TouchableOpacity
           accessibilityRole="button"
-          disabled={!canBook && !services.error}
-          accessibilityState={{ disabled: !canBook && !services.error }}
+          disabled={!canBook && !services.error && !detailsError}
+          accessibilityState={{
+            disabled: !canBook && !services.error && !detailsError,
+          }}
           style={[
             styles.chooseButton,
-            !canBook && !services.error && styles.disabled,
+            !canBook && !services.error && !detailsError && styles.disabled,
           ]}
           onPress={() =>
-            services.error
+            detailsError
+              ? setLoadAttempt(value => value + 1)
+              : services.error
               ? services.retry()
               : navigation.navigate('Booking', {
                   libraryId,
@@ -421,7 +508,7 @@ export default function LibraryDetailsScreen() {
           <Text style={styles.bookButtonText}>
             {isLoading || services.loading
               ? 'Checking...'
-              : services.error
+              : detailsError || services.error
               ? 'Try again'
               : canBook
               ? 'Choose a plan'
@@ -437,6 +524,7 @@ export default function LibraryDetailsScreen() {
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
+    loadError: { color: colors.danger, marginTop: 8 },
     disabled: { opacity: 0.5 },
     barCopy: { flex: 1 },
     bookingBar: {

@@ -48,6 +48,7 @@ export default function MapScreen() {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
   const { session } = useAuth();
+  const userId = session?.user.id;
   const focusVendorId = route.params?.focusVendorId as string | undefined;
 
   const [center, setCenter] = useState<[number, number]>(DEFAULT_CENTER);
@@ -62,6 +63,7 @@ export default function MapScreen() {
     LibraryCategory | 'all'
   >(route.params?.initialCategory ?? 'all');
   const services = useServiceCatalog();
+  const [locationLoading, setLocationLoading] = useState(true);
   const [vendors, setVendors] = useState<NearbyVendor[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
@@ -72,13 +74,21 @@ export default function MapScreen() {
   // mounted.
   useFocusEffect(
     useCallback(() => {
-      if (!session) {
+      let active = true;
+      setLocationLoading(true);
+      if (!userId) {
+        setLocationLoading(false);
         return;
       }
-      fetchSavedLocation(session.user.id)
+      fetchSavedLocation(userId)
         .then(saved => {
+          if (!active) return;
           if (saved) {
-            setCenter([saved.longitude, saved.latitude]);
+            setCenter(previous =>
+              previous[0] === saved.longitude && previous[1] === saved.latitude
+                ? previous
+                : [saved.longitude, saved.latitude],
+            );
             setHasKnownLocation(true);
             setSelectedLocality(locationLabel(saved));
           } else {
@@ -87,11 +97,18 @@ export default function MapScreen() {
             setSelectedLocality('Delhi NCR');
           }
         })
-        .catch(() => {});
-    }, [session]),
+        .catch(() => {})
+        .finally(() => {
+          if (active) setLocationLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, [userId]),
   );
 
   useEffect(() => {
+    if (locationLoading || services.loading || services.error) return;
     let isMounted = true;
     setIsLoading(true);
 
@@ -121,7 +138,13 @@ export default function MapScreen() {
     return () => {
       isMounted = false;
     };
-  }, [center, selectedCategory]);
+  }, [
+    center,
+    selectedCategory,
+    locationLoading,
+    services.loading,
+    services.error,
+  ]);
 
   const initialViewState = useMemo(
     () => ({ center, zoom: hasKnownLocation ? 13 : 10 }),

@@ -1,6 +1,7 @@
 import { customerRequest } from './checkout';
 export type MembershipCard = {
   id: string;
+  vendor_id?: string;
   target_id: string;
   vendor_name: string;
   customer_name: string;
@@ -19,10 +20,14 @@ export type MembershipCard = {
   time_zone: string;
   payment_method: string;
 };
-export const fetchMembershipCards = () =>
-  customerRequest<MembershipCard[]>('memberships', 'GET');
+export const fetchMembershipCards = (page = 1) =>
+  customerRequest<MembershipCard[]>(
+    `memberships?limit=50&offset=${(page - 1) * 50}`,
+    'GET',
+  );
 export function membershipCardStatus(card: MembershipCard, now = new Date()) {
-  if (card.status === 'CANCELLED') return 'CANCELLED';
+  if (card.status === 'CANCELLED' || card.status === 'EXPIRED')
+    return card.status;
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: card.time_zone,
     year: 'numeric',

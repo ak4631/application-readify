@@ -73,6 +73,9 @@ export type RootStackParamList = {
     category?: LibraryCategory;
   };
   Extension: { targetId: string; vendorId: string; libraryName: string };
+  CompleteProfile:
+    | { booking?: PaymentParams; onboarding?: boolean }
+    | undefined;
   Payment: PaymentParams;
   BookingConfirmation: BookingConfirmationParams;
 };

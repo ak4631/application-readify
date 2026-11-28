@@ -1,4 +1,6 @@
 import { API_BASE_URL } from '@env';
+import { requestJson } from './requestJson';
+import { cachedRead, invalidateReads } from './readCache';
 import { supabase } from './supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -51,21 +53,36 @@ export async function customerRequest<T>(
     throw new Error('Checkout is not configured. Please contact support.');
   const { data } = await supabase.auth.getSession();
   if (!data.session) throw new Error('Please sign in again.');
-  const response = await fetch(
-    `${API_BASE_URL.replace(/\/$/, '')}/api/customer/${path}`,
-    {
-      method,
-      headers: {
-        Authorization: `Bearer ${data.session.access_token}`,
-        'Content-Type': 'application/json',
+  const baseUrl = API_BASE_URL.replace(/\/$/, '');
+  const load = async () => {
+    const { response, data: result } = await requestJson(
+      `${baseUrl}/api/customer/${path}`,
+      {
+        method,
+        headers: {
+          Authorization: `Bearer ${data.session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    },
-  );
-  const result = await response.json();
-  if (!response.ok)
-    throw new Error(result.error ?? 'Could not complete this request.');
-  return result as T;
+    );
+    if (!response.ok)
+      throw new Error(result.error ?? 'Could not complete this request.');
+    return result as T;
+  };
+  if (method !== 'GET') invalidateReads();
+  try {
+    const cacheable = method === 'GET' && !path.startsWith('orders/');
+    return cacheable
+      ? await cachedRead(
+          JSON.stringify([API_BASE_URL, data.session.access_token, path]),
+          path === 'booking-details' ? 30_000 : 15_000,
+          load,
+        )
+      : await load();
+  } finally {
+    if (method !== 'GET') invalidateReads();
+  }
 }
 
 export async function prepareCheckout(
@@ -109,7 +126,7 @@ export async function verifyPayment(
   },
 ) {
   if (!API_BASE_URL || !order.razorpay) return;
-  const response = await fetch(
+  const { response } = await requestJson(
     `${API_BASE_URL.replace(/\/$/, '')}/api/payments/verify`,
     {
       method: 'POST',
@@ -121,6 +138,7 @@ export async function verifyPayment(
       }),
     },
   );
+  invalidateReads();
   if (!response.ok) throw new Error('Payment verification is pending.');
 }
 

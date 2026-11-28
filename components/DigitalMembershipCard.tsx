@@ -1,20 +1,29 @@
 import React from 'react';
-import { Image, StyleSheet, View } from 'react-native';
-import QRCode from 'react-native-qrcode-svg';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Text from './BrandText';
-import BrandMark from './BrandMark';
+import Icon from './AppIcon';
 import { useTheme } from '../context/ThemeContext';
 import {
-  membershipCardStatus,
-  type MembershipCard,
-} from '../lib/membershipCards';
+  passDate,
+  passStatus,
+  subscriptionLastDay,
+  type PassEntry,
+} from '../lib/passes';
+
+// Hallmark · pre-emit critique: P4 H4 E4 S5 R5 V4
 export default function DigitalMembershipCard({
-  card,
+  entry,
+  onPress,
 }: {
-  card: MembershipCard;
+  entry: PassEntry;
+  onPress: () => void;
 }) {
   const { colors } = useTheme();
-  const status = membershipCardStatus(card);
+  const { card, subscription: sub } = entry;
+  const status = passStatus(entry);
+  const past = ['EXPIRED', 'CANCELLED'].includes(status);
+  const name = card?.vendor_name ?? sub!.library_name;
+  const until = card?.valid_until ?? subscriptionLastDay(sub!.end_date);
   return (
     <View
       style={[
@@ -23,96 +32,87 @@ export default function DigitalMembershipCard({
       ]}
     >
       <View style={styles.header}>
-        <BrandMark style={styles.mark} />
-        <View style={styles.flex}>
-          <Text style={[styles.bold, { color: colors.text }]}>ZEROTHAM</Text>
-          <Text style={[styles.semibold, { color: colors.primaryText }]}>
-            {card.card_title}
-          </Text>
-          <Text style={{ color: colors.text }}>{card.vendor_name}</Text>
+        <View style={[styles.icon, { backgroundColor: colors.primaryLight }]}>
+          <Icon name="ticket-outline" size={22} color={colors.primaryText} />
         </View>
+        <Text style={[styles.eyebrow, { color: colors.subText }]}>
+          {card?.card_title ?? 'SUBSCRIPTION'}
+        </Text>
       </View>
       <Text
-        accessibilityRole="text"
         style={[
-          styles.bold,
-          {
-            color:
-              status === 'EXPIRED' || status === 'CANCELLED'
-                ? colors.danger
-                : status === 'ACTIVE'
-                ? colors.success
-                : colors.subText,
-          },
+          styles.status,
+          { color: past ? colors.danger : colors.primaryText },
         ]}
       >
-        {status}
+        {status.replaceAll('_', ' ')}
       </Text>
-      <View style={styles.header}>
-        <Image
-          source={{ uri: card.photo_url }}
-          accessibilityLabel="Verified customer photo"
-          style={styles.photo}
-        />
-        <View style={styles.copy}>
-          <Text style={[styles.semibold, { color: colors.text }]}>
-            {card.customer_name}
-          </Text>
-          <Text selectable style={[styles.small, { color: colors.subText }]}>
-            Membership ID: {card.id}
-          </Text>
-          <Text style={{ color: colors.text }}>{card.plan_name}</Text>
-        </View>
+      <Text style={[styles.title, { color: colors.text }]}>{name}</Text>
+      <Text style={[styles.plan, { color: colors.subText }]}>
+        {card?.plan_name ?? sub!.plan_name}
+      </Text>
+      <View style={[styles.dates, { backgroundColor: colors.surfaceSubtle }]}>
+        <Icon name="calendar-outline" size={16} color={colors.primaryText} />
+        <Text style={[styles.dateText, { color: colors.text }]}>
+          {passDate(card?.valid_from ?? sub!.start_date)} – {passDate(until)}
+        </Text>
       </View>
-      <Text style={{ color: colors.text }}>
-        Valid: {card.valid_from} – {card.valid_until}
-      </Text>
-      {card.slot_start && (
-        <Text style={{ color: colors.text }}>
-          Daily from {card.slot_start.slice(0, 5)}
-          {card.slot_hours ? ` · ${card.slot_hours} hours` : ''}
+      {!card && (
+        <Text selectable style={[styles.reference, { color: colors.subText }]}>
+          {`Booking ID: subscription:${sub!.id}`}
         </Text>
       )}
-      <Text style={[styles.detail, { color: colors.subText }]}>
-        Verified by {card.verified_by} ·{' '}
-        {new Date(card.verified_at).toLocaleString('en-IN', {
-          timeZone: card.time_zone,
-        })}
-      </Text>
-      <Text style={[styles.detail, { color: colors.subText }]}>
-        Activated:{' '}
-        {new Date(card.activated_at).toLocaleString('en-IN', {
-          timeZone: card.time_zone,
-        })}{' '}
-        ({card.time_zone})
-      </Text>
-      {['ACTIVE', 'SCHEDULED'].includes(status) && (
-        <View style={styles.qr}>
-          <QRCode value={card.qr_value} size={120} />
-        </View>
-      )}
-      <Text selectable style={[styles.detail, { color: colors.subText }]}>
-        Booking ID: {card.qr_value}
-      </Text>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={`View pass for ${name}`}
+        onPress={onPress}
+        style={[styles.button, { backgroundColor: colors.secondary }]}
+      >
+        <Text style={[styles.buttonText, { color: colors.background }]}>
+          View pass
+        </Text>
+        <Icon name="arrow-forward" size={18} color={colors.background} />
+      </TouchableOpacity>
     </View>
   );
 }
 const styles = StyleSheet.create({
-  mark: { width: 58, height: 58 },
-  flex: { flex: 1 },
-  copy: { flex: 1, gap: 5 },
-  bold: { fontWeight: '800' },
-  semibold: { fontWeight: '700' },
-  small: { fontSize: 11 },
-  detail: { fontSize: 12 },
   card: {
-    padding: 16,
-    marginTop: 16,
+    padding: 18,
     borderWidth: 1,
-    borderRadius: 11,
-    gap: 12,
+    borderRadius: 18,
+    gap: 10,
+    marginBottom: 16,
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  photo: { width: 72, height: 84, borderRadius: 8 },
-  qr: { backgroundColor: '#fff', padding: 12, alignSelf: 'flex-start' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  icon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  eyebrow: { fontSize: 12, fontWeight: '700', flex: 1 },
+  status: { fontSize: 11, fontWeight: '700', letterSpacing: 0.7 },
+  title: { fontSize: 20, lineHeight: 27, fontWeight: '700' },
+  plan: { fontSize: 14, lineHeight: 21 },
+  dates: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: 10,
+  },
+  dateText: { fontSize: 12, lineHeight: 18, flex: 1 },
+  reference: { fontSize: 12, lineHeight: 18 },
+  button: {
+    minHeight: 48,
+    borderRadius: 9,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    marginTop: 2,
+  },
+  buttonText: { fontSize: 14, fontWeight: '700' },
 });

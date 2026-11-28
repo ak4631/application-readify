@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Text from './BrandText';
+import { useForegroundPolling } from '../hooks/useForegroundPolling';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../context/ThemeContext';
 
@@ -24,9 +25,11 @@ type Banner = {
 export default function PromotionalBanners({
   refreshKey,
   hasLocation,
+  ready = true,
 }: {
   refreshKey: string;
   hasLocation: boolean;
+  ready?: boolean;
 }) {
   const [banners, setBanners] = useState<Banner[]>([]);
   const [index, setIndex] = useState(0);
@@ -38,26 +41,25 @@ export default function PromotionalBanners({
   const { colors } = useTheme();
   useFocusEffect(
     useCallback(() => {
-      let active = true;
       setFocused(true);
-      setBanners([]);
-      setIndex(0);
-      const load = () =>
-        supabase
-          .rpc('get_promotional_banners', { p_use_saved_location: hasLocation })
-          .then(({ data, error }) => {
-            if (active) setBanners(error ? [] : data ?? []);
-          });
-      load();
-      const timer = setInterval(load, 60000);
       return () => {
-        active = false;
         setFocused(false);
-        clearInterval(timer);
       };
-    // Reload eligibility when the saved location label changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [refreshKey, hasLocation]),
+    }, []),
+  );
+  useForegroundPolling(
+    async isCurrent => {
+      const { data, error } = await supabase.rpc('get_promotional_banners', {
+        p_use_saved_location: hasLocation,
+      });
+      if (isCurrent() && !error) {
+        setBanners(data ?? []);
+        setIndex(0);
+      }
+    },
+    60000,
+    ready,
+    `${refreshKey}:${hasLocation}`,
   );
   useEffect(() => {
     if (!focused || paused || banners.length < 2) return;

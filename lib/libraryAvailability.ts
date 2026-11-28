@@ -38,14 +38,19 @@ export async function fetchPurchaseOptions(
   date: string,
   days?: number,
   hours?: number,
+  signal?: AbortSignal,
 ): Promise<SlotOptions> {
-  const { data, error } = await supabase.rpc('get_purchase_options', {
-    p_vendor_id: vendorId,
-    p_plan_id: planId,
-    p_date: date,
-    p_days: days ?? null,
-    p_hours: hours ?? null,
-  });
+  const { data, error } = await supabase.rpc(
+    'get_purchase_options',
+    {
+      p_vendor_id: vendorId,
+      p_plan_id: planId,
+      p_date: date,
+      p_days: days ?? null,
+      p_hours: hours ?? null,
+    },
+    { signal },
+  );
   if (error) throw error;
   return parseOptions(data as any[] | null);
 }

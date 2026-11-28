@@ -1,4 +1,5 @@
 import Text from '../components/BrandText';
+import ProfileCompletionNotice from '../components/ProfileCompletionNotice';
 import { useAppAlert } from '../context/DialogContext';
 import React from 'react';
 import {
@@ -92,6 +93,8 @@ export default function ProfileScreen() {
             <Text style={styles.email}>{email}</Text>
           </View>
         </View>
+
+        <ProfileCompletionNotice showComplete />
 
         <View style={styles.menuCard}>
           <View style={styles.menuItem}>

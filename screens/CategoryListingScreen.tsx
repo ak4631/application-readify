@@ -16,26 +16,16 @@ import ScreenHeader from '../components/ScreenHeader';
 import { useTheme } from '../context/ThemeContext';
 import { useStyles } from '../hooks/useStyles';
 import { Radius } from '../constants/radius';
-import { supabase } from '../lib/supabase';
+import {
+  usePagedListings,
+  type DirectoryListing,
+} from '../hooks/usePagedListings';
 import { getLibraryImage } from '../constants/dummyImages';
 import type { ThemeColors } from '../constants/colors';
 import { useAuth } from '../context/AuthContext';
 import { fetchSavedLocation } from '../lib/location';
-import { fetchNearbyVendors } from '../lib/discovery';
 
-type Listing = {
-  id: string;
-  name: string;
-  description: string | null;
-  address_line_1: string | null;
-  address_line_2: string | null;
-  locality: string | null;
-  city: string | null;
-  state: string | null;
-  postal_code: string | null;
-  image_url: string | null;
-  distance_km?: number;
-};
+type Listing = DirectoryListing;
 
 // A category tile on Home lands here: one category, already filtered, no
 // search bar and no category-switcher chips -- unlike Explore, which stays
@@ -50,121 +40,54 @@ export default function CategoryListingScreen() {
   const { categoryId, categoryName } = route.params;
   const services = useServiceCatalog();
 
-  const [listings, setListings] = useState<Listing[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [locationLoading, setLocationLoading] = useState(true);
+  const categoryEnabled =
+    !services.loading && !services.error && services.enabled(categoryId);
   const [userLocation, setUserLocation] = useState<{
     latitude: number;
     longitude: number;
   } | null>(null);
 
   useEffect(() => {
-    if (!session) {
+    let active = true;
+    setLocationLoading(true);
+    if (!session?.user.id) {
+      setLocationLoading(false);
       return;
     }
     fetchSavedLocation(session.user.id)
       .then(saved => {
-        if (saved) {
-          setUserLocation({
-            latitude: saved.latitude,
-            longitude: saved.longitude,
-          });
-        }
+        if (active)
+          setUserLocation(
+            saved
+              ? { latitude: saved.latitude, longitude: saved.longitude }
+              : null,
+          );
       })
-      .catch(() => {});
-  }, [session]);
-
-  // Fallback: directory listing for this category only, used until a saved
-  // location is known -- the nearby-aware effect below takes over once it is.
-  useEffect(() => {
-    if (userLocation) {
-      return;
-    }
-    let isMounted = true;
-
-    (async () => {
-      setIsLoading(true);
-      setErrorMessage(null);
-
-      const { data, error } = await supabase
-        .from('published_listings')
-        .select(
-          'id, name, description, address_line_1, address_line_2, locality, city, state, postal_code, image_url',
-        )
-        .eq('is_active', true)
-        .eq('category', categoryId)
-        .order('name', { ascending: true });
-
-      if (!isMounted) {
-        return;
-      }
-      if (error) {
-        setListings([]);
-        setErrorMessage(error.message || 'Could not load listings.');
-      } else {
-        setListings((data ?? []) as Listing[]);
-      }
-      setIsLoading(false);
-    })();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [userLocation, categoryId]);
-
-  // Nearby-aware listing, once a saved location is known.
-  useEffect(() => {
-    if (!userLocation) {
-      return;
-    }
-    let isMounted = true;
-
-    setIsLoading(true);
-    setErrorMessage(null);
-
-    fetchNearbyVendors({
-      latitude: userLocation.latitude,
-      longitude: userLocation.longitude,
-      category: categoryId,
-      radiusKm: 50,
-      limit: 50,
-    })
-      .then(nearby => {
-        if (!isMounted) {
-          return;
-        }
-        setListings(
-          nearby.map(v => ({
-            id: v.id,
-            name: v.name,
-            description: v.description,
-            address_line_1: v.address_line_1,
-            address_line_2: v.address_line_2,
-            locality: null,
-            city: v.city,
-            state: v.state,
-            postal_code: v.postal_code,
-            image_url: v.image_url,
-            distance_km: v.distance_km,
-          })),
-        );
-      })
-      .catch((error: any) => {
-        if (isMounted) {
-          setListings([]);
-          setErrorMessage(error?.message ?? 'Could not load nearby listings.');
-        }
+      .catch(() => {
+        if (active) setUserLocation(null);
       })
       .finally(() => {
-        if (isMounted) {
-          setIsLoading(false);
-        }
+        if (active) setLocationLoading(false);
       });
-
     return () => {
-      isMounted = false;
+      active = false;
     };
-  }, [userLocation, categoryId]);
+  }, [session?.user.id]);
+
+  const {
+    items: listings,
+    loading: isLoading,
+    error: errorMessage,
+    hasMore,
+    loadingMore,
+    loadMore,
+  } = usePagedListings({
+    location: userLocation,
+    waiting: locationLoading || services.loading,
+    enabled: categoryEnabled,
+    category: categoryId,
+  });
 
   const openLibrary = (listing: Listing) =>
     navigation.navigate('LibraryDetails', {
@@ -301,6 +224,17 @@ export default function CategoryListingScreen() {
             </Text>
           </View>
         )}
+        {hasMore && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            disabled={loadingMore}
+            onPress={loadMore}
+          >
+            <Text style={{ color: colors.primaryText }}>
+              {loadingMore ? 'Loading…' : 'Load more spaces'}
+            </Text>
+          </TouchableOpacity>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -357,7 +291,11 @@ const createStyles = (colors: ThemeColors) =>
       gap: 6,
       marginTop: 14,
     },
-    viewDetailsText: { fontSize: 14, fontWeight: '700', color: colors.primaryText },
+    viewDetailsText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
     stateCard: {
       marginTop: 24,
       paddingHorizontal: 24,

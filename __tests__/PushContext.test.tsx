@@ -1,6 +1,6 @@
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
-import { Text } from 'react-native';
+import { AppState, Text } from 'react-native';
 import { PushProvider, usePush } from '../context/PushContext';
 import { supabase } from '../lib/supabase';
 import { deletePushToken, requestPushPermission } from '../lib/push';
@@ -83,4 +83,35 @@ test('does not register when notification permission is denied', async () => {
     expect.anything(),
   );
   await act(async () => screen.unmount());
+});
+
+test('skips unchanged push registration on resume and refreshes it after six hours', async () => {
+  const listener = jest.spyOn(AppState, 'addEventListener');
+  const clock = jest.spyOn(Date, 'now');
+  clock.mockReturnValue(1_000_000);
+  let screen!: Renderer.ReactTestRenderer;
+  try {
+    await act(async () => {
+      screen = Renderer.create(
+        <PushProvider>
+          <Probe />
+        </PushProvider>,
+      );
+    });
+    const resume = listener.mock.calls.find(call => call[0] === 'change')![1];
+    expect(supabase.rpc).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      resume('active');
+    });
+    expect(supabase.rpc).toHaveBeenCalledTimes(1);
+    clock.mockReturnValue(1_000_000 + 6 * 60 * 60 * 1000 + 1);
+    await act(async () => {
+      resume('active');
+    });
+    expect(supabase.rpc).toHaveBeenCalledTimes(2);
+  } finally {
+    if (screen) await act(async () => screen.unmount());
+    listener.mockRestore();
+    clock.mockRestore();
+  }
 });

@@ -27,6 +27,7 @@ jest.mock('../lib/subscriptions', () => ({
   cancelSubscription: jest.fn(),
 }));
 jest.mock('../lib/membershipCards', () => ({
+  ...jest.requireActual('../lib/membershipCards'),
   fetchMembershipCards: jest.fn(async () => []),
 }));
 test('shows the subscription Booking ID before payment and reuses it in the existing QR', async () => {
@@ -41,6 +42,18 @@ test('shows the subscription Booking ID before payment and reuses it in the exis
     .join(' ');
   expect(text).toContain('Booking ID:');
   expect(text).toContain('subscription:subscription-booking-123');
+  expect(
+    screen.root.findAll(node => node.type === ('QRCode' as any)),
+  ).toHaveLength(0);
+  await act(async () => {
+    screen.root
+      .findAll(
+        node =>
+          node.props.accessibilityLabel === 'View pass for Test Library' &&
+          typeof node.props.onPress === 'function',
+      )[0]
+      .props.onPress();
+  });
   const qr = screen.root.findAll(
     node => node.props.value === 'subscription:subscription-booking-123',
   );

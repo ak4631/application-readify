@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -12,6 +12,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Icon from '../components/AppIcon';
 import Text from '../components/BrandText';
 import PromotionalBanners from '../components/PromotionalBanners';
+import ProfileCompletionNotice from '../components/ProfileCompletionNotice';
 import { CATEGORIES, type LibraryCategory } from '../constants/categories';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -41,72 +42,95 @@ export default function HomeScreen() {
   const [nearby, setNearby] = useState<Listing[]>([]);
   const [topRated, setTopRated] = useState<Listing[]>([]);
   const [label, setLabel] = useState('Choose your location');
+  const [locationReady, setLocationReady] = useState(false);
   const [hasLocation, setHasLocation] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
+  const feedOwner = useRef('');
+  const userId = session?.user.id;
+  const categoryKey = HOME_CATEGORIES.filter(category =>
+    services.enabled(category.id),
+  )
+    .map(category => category.id)
+    .join(',');
 
   useFocusEffect(
     useCallback(() => {
+      if (!userId || services.loading) return;
+      if (services.error) {
+        setLoading(false);
+        setError('Could not load services. Tap to retry.');
+        return;
+      }
       let active = true;
-      setLoading(true);
+      const owner = `${userId}:${categoryKey}`;
+      const firstLoad = feedOwner.current !== owner;
+      setLoading(firstLoad);
       setError('');
-      setNearby([]);
-      setTopRated([]);
-      (async () => {
-        const saved = session
-          ? await fetchSavedLocation(session.user.id)
-          : null;
+      if (firstLoad) {
+        setNearby([]);
+        setTopRated([]);
+      }
+      const categories = HOME_CATEGORIES.filter(category =>
+        categoryKey.split(',').includes(category.id),
+      );
+      // Public top-rated results can render before the customer's location and
+      // nearby results finish. Disabled categories make no discovery requests.
+      const top = Promise.all(
+        categories.map(async category => {
+          const { data, error: queryError } = await supabase
+            .from('published_listings')
+            .select(
+              'id,name,city,image_url,category,average_rating,review_count',
+            )
+            .eq('is_active', true)
+            .eq('category', category.id)
+            .gt('review_count', 0)
+            .order('average_rating', { ascending: false, nullsFirst: false })
+            .order('review_count', { ascending: false })
+            .limit(4);
+          if (queryError) throw queryError;
+          return (data ?? []) as Listing[];
+        }),
+      ).then(groups => {
+        if (active) setTopRated(groups.flat());
+      });
+      const near = (async () => {
+        const saved = await fetchSavedLocation(userId);
         if (!active) return;
         setHasLocation(!!saved);
+        setLocationReady(true);
         setLabel(locationLabel(saved));
-        const groups = await Promise.all(
-          HOME_CATEGORIES.map(async category => {
-            const [near, rated] = await Promise.all([
-              saved
-                ? fetchNearbyVendors({
-                    latitude: saved.latitude,
-                    longitude: saved.longitude,
-                    category: category.id,
-                    limit: 4,
-                  })
-                : Promise.resolve([]),
-              supabase
-                .from('published_listings')
-                .select(
-                  'id,name,city,image_url,category,average_rating,review_count',
-                )
-                .eq('is_active', true)
-                .eq('category', category.id)
-                .gt('review_count', 0)
-                .order('average_rating', {
-                  ascending: false,
-                  nullsFirst: false,
-                })
-                .order('review_count', { ascending: false })
-                .limit(4),
-            ]);
-            if (rated.error) throw rated.error;
-            return { near, rated: rated.data as Listing[] };
-          }),
-        );
-        if (active) {
-          setNearby(groups.flatMap(g => g.near));
-          setTopRated(groups.flatMap(g => g.rated));
-        }
-      })()
-        .catch(() => {
-          if (active) setError('Could not load spaces. Tap to retry.');
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
+        const groups = saved
+          ? await Promise.all(
+              categories.map(category =>
+                fetchNearbyVendors({
+                  latitude: saved.latitude,
+                  longitude: saved.longitude,
+                  category: category.id,
+                  limit: 4,
+                }),
+              ),
+            )
+          : [];
+        if (active) setNearby(groups.flat());
+      })().finally(() => {
+        if (active) setLocationReady(true);
+      });
+      Promise.allSettled([top, near]).then(results => {
+        if (!active) return;
+        if (results.some(result => result.status === 'rejected'))
+          setError('Some spaces could not load. Tap to retry.');
+        else feedOwner.current = owner;
+        setLoading(false);
+      });
       return () => {
         active = false;
       };
-    // Retry token intentionally recreates the loader used on screen focus.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [session, refresh]),
+      // The retry token intentionally repeats the focused load.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [userId, categoryKey, services.loading, services.error, refresh]),
   );
 
   const openCategory = (category: LibraryCategory) =>
@@ -229,7 +253,12 @@ export default function HomeScreen() {
             Find a space for your next step.
           </Text>
         </View>
-        <PromotionalBanners refreshKey={label} hasLocation={hasLocation} />
+        <ProfileCompletionNotice />
+        <PromotionalBanners
+          refreshKey={label}
+          hasLocation={hasLocation}
+          ready={locationReady}
+        />
         <TouchableOpacity
           accessibilityRole="search"
           accessibilityLabel="Search spaces"
@@ -275,37 +304,41 @@ export default function HomeScreen() {
           ))}
         </View>
         {loading && (
-          <ActivityIndicator style={{ margin: 20 }} color={colors.primaryText} />
+          <ActivityIndicator
+            style={{ margin: 20 }}
+            color={colors.primaryText}
+          />
         )}
         {!!error && (
           <TouchableOpacity
             accessibilityRole="button"
-            onPress={() => setRefresh(v => v + 1)}
+            onPress={() => {
+              services.retry();
+              setRefresh(v => v + 1);
+            }}
             style={{ padding: 20 }}
           >
             <Text style={{ color: colors.danger }}>{error}</Text>
           </TouchableOpacity>
         )}
-        {!loading && !error && (
-          <>
-            {HOME_CATEGORIES.map(c =>
-              section(
-                `Nearby ${c.name}`,
-                c.id,
-                nearby.filter(v => v.category === c.id),
-                true,
-              ),
-            )}
-            {HOME_CATEGORIES.map(c =>
-              section(
-                `Top Rated ${c.name}`,
-                c.id,
-                topRated.filter(v => v.category === c.id),
-                false,
-              ),
-            )}
-          </>
-        )}
+        {(!loading || nearby.length > 0) &&
+          HOME_CATEGORIES.map(c =>
+            section(
+              `Nearby ${c.name}`,
+              c.id,
+              nearby.filter(v => v.category === c.id),
+              true,
+            ),
+          )}
+        {(!loading || topRated.length > 0) &&
+          HOME_CATEGORIES.map(c =>
+            section(
+              `Top Rated ${c.name}`,
+              c.id,
+              topRated.filter(v => v.category === c.id),
+              false,
+            ),
+          )}
       </ScrollView>
     </SafeAreaView>
   );

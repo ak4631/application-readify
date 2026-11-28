@@ -1,6 +1,6 @@
 import { Fonts } from '../constants/typography';
 import Text from '../components/BrandText';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useServiceCatalog } from '../hooks/useServiceCatalog';
 import {
   ActivityIndicator,
@@ -16,7 +16,10 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTheme } from '../context/ThemeContext';
 import { useStyles } from '../hooks/useStyles';
 import { Radius } from '../constants/radius';
-import { supabase } from '../lib/supabase';
+import {
+  usePagedListings,
+  type DirectoryListing,
+} from '../hooks/usePagedListings';
 import ListingImage from '../components/ListingImage';
 import type { ThemeColors } from '../constants/colors';
 import BrandHero from '../components/BrandHero';
@@ -26,28 +29,10 @@ import type { LibraryCategory } from '../constants/categories';
 import { useAuth } from '../context/AuthContext';
 import { locationLabel } from '../lib/location';
 import { useDiscoveryLocation } from '../hooks/useDiscoveryLocation';
-import { fetchNearbyVendors } from '../lib/discovery';
 
 export type { LibraryCategory };
 
-type Library = {
-  id: string;
-  name: string;
-  slug: string | null;
-  description: string | null;
-  address_line_1: string | null;
-  address_line_2: string | null;
-  locality: string | null;
-  city: string | null;
-  state: string | null;
-  postal_code: string | null;
-  website_url: string | null;
-  status: string | null;
-  category: LibraryCategory;
-  is_active: boolean;
-  image_url: string | null;
-  distance_km?: number;
-};
+type Library = DirectoryListing;
 
 export default function ExploreScreen() {
   const navigation = useNavigation<any>();
@@ -64,139 +49,29 @@ export default function ExploreScreen() {
   const [selectedCategory, setSelectedCategory] = useState<
     LibraryCategory | 'all'
   >(initialCategory ?? 'all');
-  const [libraries, setLibraries] = useState<Library[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const {
     location: userLocation,
     loading: locating,
     message: locationMessage,
   } = useDiscoveryLocation(session?.user.id);
 
-  // Fallback: full directory listing, used until a saved location is known.
-  // The nearby-aware effect below takes over (and this one stops re-running
-  // real work) once userLocation is set.
-  useEffect(() => {
-    if (userLocation || locating) {
-      return;
-    }
-    let isMounted = true;
-
-    const loadLibraries = async () => {
-      setIsLoading(true);
-      setErrorMessage(null);
-
-      const { data, error } = await supabase
-        .from('published_listings')
-        .select(
-          `
-            id,
-            name,
-            slug,
-            description,
-            address_line_1,
-            address_line_2,
-            locality,
-            city,
-            state,
-            postal_code,
-            website_url,
-            status,
-            category,
-            is_active,
-            image_url
-          `,
-        )
-        .eq('is_active', true)
-        .order('name', { ascending: true });
-
-      if (!isMounted) {
-        return;
-      }
-
-      if (error) {
-        console.error(
-          `ExploreScreen: failed to load libraries | message=${error.message} | code=${error.code} | details=${error.details} | hint=${error.hint}`,
-        );
-        setLibraries([]);
-        setErrorMessage(
-          'Could not load spaces. Please check your connection and try again.',
-        );
-      } else {
-        setLibraries((data ?? []) as Library[]);
-      }
-
-      setIsLoading(false);
-    };
-
-    loadLibraries();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [userLocation, locating, reload]);
-
-  // Nearby-aware listing, server-side category filter + distance, once a
-  // saved location is known.
-  useEffect(() => {
-    if (!userLocation) {
-      return;
-    }
-    let isMounted = true;
-
-    setIsLoading(true);
-    setErrorMessage(null);
-
-    fetchNearbyVendors({
-      latitude: userLocation.latitude,
-      longitude: userLocation.longitude,
-      category: selectedCategory === 'all' ? null : selectedCategory,
-      radiusKm: 50,
-      limit: 50,
-    })
-      .then(nearby => {
-        if (!isMounted) {
-          return;
-        }
-        setLibraries(
-          nearby
-            .sort((a, b) => a.distance_km - b.distance_km)
-            .map(v => ({
-              id: v.id,
-              name: v.name,
-              slug: v.slug,
-              description: v.description,
-              address_line_1: v.address_line_1,
-              address_line_2: v.address_line_2,
-              locality: null,
-              city: v.city,
-              state: v.state,
-              postal_code: v.postal_code,
-              website_url: v.website_url,
-              status: 'published',
-              category: v.category,
-              is_active: true,
-              image_url: v.image_url,
-              distance_km: v.distance_km,
-            })),
-        );
-      })
-      .catch(() => {
-        if (isMounted) {
-          setLibraries([]);
-          setErrorMessage('Could not load nearby spaces. Please try again.');
-        }
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [userLocation, selectedCategory, reload]);
+  const {
+    items: libraries,
+    loading: isLoading,
+    error: errorMessage,
+    hasMore,
+    loadingMore,
+    loadMore,
+  } = usePagedListings({
+    location: userLocation,
+    waiting: locating || services.loading,
+    enabled:
+      !services.error &&
+      (selectedCategory === 'all' || services.enabled(selectedCategory)),
+    category: selectedCategory === 'all' ? undefined : selectedCategory,
+    search: searchQuery,
+    reload,
+  });
 
   const filteredLibraries = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -218,13 +93,13 @@ export default function ExploreScreen() {
         .toLowerCase();
 
       const matchesSearch =
-        query.length === 0 || searchableText.includes(query);
+        !userLocation || query.length === 0 || searchableText.includes(query);
       const matchesCategory =
         selectedCategory === 'all' || library.category === selectedCategory;
 
       return matchesSearch && matchesCategory;
     });
-  }, [libraries, searchQuery, selectedCategory]);
+  }, [libraries, searchQuery, selectedCategory, userLocation]);
 
   const openLibrary = (library: Library) => {
     navigation.navigate('LibraryDetails', {
@@ -516,6 +391,17 @@ export default function ExploreScreen() {
               <Text style={styles.resetButtonText}>Reset Search</Text>
             </TouchableOpacity>
           </View>
+        )}
+        {hasMore && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            disabled={loadingMore}
+            onPress={loadMore}
+          >
+            <Text style={{ color: colors.primaryText }}>
+              {loadingMore ? 'Loading…' : 'Load more spaces'}
+            </Text>
+          </TouchableOpacity>
         )}
       </ScrollView>
     </SafeAreaView>

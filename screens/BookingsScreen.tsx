@@ -1,6 +1,6 @@
 import Text from '../components/BrandText';
 import { useAppAlert } from '../context/DialogContext';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -77,21 +77,56 @@ export default function BookingsScreen({
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setError] = useState('');
+  const [historyPage, setHistoryPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const historyGeneration = useRef(0);
+  const moreBusy = useRef(false);
 
   const loadBookings = useCallback(async () => {
     if (!session) {
       return;
     }
+    const generation = ++historyGeneration.current;
     setError('');
+    setIsLoading(true);
     try {
-      const data = await fetchBookings(session.user.id);
+      const data = await fetchBookings(session.user.id, 1, activeTab);
+      if (generation !== historyGeneration.current) return;
       setBookings(data);
+      setHistoryPage(1);
+      setHasMore(data.length === 50);
     } catch {
       setError('Could not load your day passes. Please try again.');
     } finally {
       setIsLoading(false);
     }
-  }, [session]);
+  }, [session, activeTab]);
+
+  const loadMore = async () => {
+    if (!session || moreBusy.current) return;
+    const generation = historyGeneration.current;
+    moreBusy.current = true;
+    setLoadingMore(true);
+    try {
+      const rows = await fetchBookings(
+        session.user.id,
+        historyPage + 1,
+        activeTab,
+      );
+      if (generation !== historyGeneration.current) return;
+      setBookings(current => [
+        ...new Map([...current, ...rows].map(row => [row.id, row])).values(),
+      ]);
+      setHistoryPage(value => value + 1);
+      setHasMore(rows.length === 50);
+    } catch {
+      setError('Could not load more bookings. Please try again.');
+    } finally {
+      moreBusy.current = false;
+      setLoadingMore(false);
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -356,6 +391,18 @@ export default function BookingsScreen({
               <Text style={styles.exploreButtonText}>Explore Spaces</Text>
             </TouchableOpacity>
           </View>
+        )}
+        {hasMore && !isLoading && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={loadMore}
+            disabled={loadingMore}
+            style={styles.retryAction}
+          >
+            <Text style={{ color: colors.primaryText }}>
+              {loadingMore ? 'Loading…' : 'Load more bookings'}
+            </Text>
+          </TouchableOpacity>
         )}
       </ScrollView>
     </SafeAreaView>

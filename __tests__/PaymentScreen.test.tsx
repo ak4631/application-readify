@@ -3,6 +3,23 @@ import Renderer, { act } from 'react-test-renderer';
 import { Text, TouchableOpacity } from 'react-native';
 import RazorpayCheckout from 'react-native-razorpay';
 import PaymentScreen from '../screens/PaymentScreen';
+import { fetchBookingDetails, saveBookingDetails } from '../lib/bookingDetails';
+jest.mock('../lib/bookingDetails', () => ({
+  ...jest.requireActual('../lib/bookingDetails'),
+  fetchBookingDetails: jest.fn(),
+  saveBookingDetails: jest.fn(),
+}));
+const customerDetails = {
+  fullName: 'Asha Patel',
+  phone: '+919876543210',
+  education: 'Graduation',
+  purpose: 'Studying',
+  requirements: '',
+  phoneVerified: true,
+  complete: true,
+  verificationMethod: 'static',
+  testMode: true,
+};
 import {
   prepareCheckout,
   fetchCheckoutStatus,
@@ -26,6 +43,8 @@ const mockParams = {
   days: 2,
 };
 jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (callback: () => void) =>
+    require('react').useEffect(callback, [callback]),
   useNavigation: () => mockNavigation,
   useRoute: () => ({ params: mockParams }),
 }));
@@ -45,6 +64,8 @@ const prepared = {
 };
 beforeEach(() => {
   jest.clearAllMocks();
+  (fetchBookingDetails as jest.Mock).mockResolvedValue(customerDetails);
+  (saveBookingDetails as jest.Mock).mockResolvedValue(customerDetails);
   (fetchPaymentMethods as jest.Mock).mockResolvedValue({
     onlineEnabled: true,
     offlineEnabled: false,
@@ -171,3 +192,65 @@ test('waits for method selection before holding capacity when both methods are e
   );
   await act(async () => screen.unmount());
 });
+
+test('redirects incomplete profiles with all selected booking options before reserving', async () => {
+  (fetchBookingDetails as jest.Mock).mockResolvedValue({
+    ...customerDetails,
+    complete: false,
+    phoneVerified: false,
+  });
+  let screen!: Renderer.ReactTestRenderer;
+  await act(async () => {
+    screen = Renderer.create(<PaymentScreen />);
+  });
+  expect(mockNavigation.replace).toHaveBeenCalledWith('CompleteProfile', {
+    booking: mockParams,
+  });
+  expect(prepareCheckout).not.toHaveBeenCalled();
+  expect(fetchPaymentMethods).not.toHaveBeenCalled();
+  await act(async () => screen.unmount());
+});
+
+test('keeps checkout blocked on a profile network failure and allows retry', async () => {
+  (fetchBookingDetails as jest.Mock).mockRejectedValueOnce(
+    new Error('Network unavailable'),
+  );
+  let screen!: Renderer.ReactTestRenderer;
+  await act(async () => {
+    screen = Renderer.create(<PaymentScreen />);
+  });
+  expect(prepareCheckout).not.toHaveBeenCalled();
+  expect(mockNavigation.replace).not.toHaveBeenCalled();
+  const retry = screen.root
+    .findAllByType(TouchableOpacity)
+    .find(node =>
+      node
+        .findAllByType(Text)
+        .some(text => text.props.children === 'Retry profile check'),
+    )!;
+  await act(async () => retry.props.onPress());
+  expect(prepareCheckout).toHaveBeenCalledTimes(1);
+  await act(async () => screen.unmount());
+});
+
+test.each(['EXPIRED', 'CANCELLED', 'REFUNDED'])(
+  'stops automatic checks for terminal status %s',
+  async terminal => {
+    jest.useFakeTimers();
+    (fetchCheckoutStatus as jest.Mock).mockResolvedValue({ status: terminal });
+    let screen!: Renderer.ReactTestRenderer;
+    try {
+      await act(async () => {
+        screen = Renderer.create(<PaymentScreen />);
+      });
+      expect(fetchCheckoutStatus).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(60_000);
+      });
+      expect(fetchCheckoutStatus).toHaveBeenCalledTimes(1);
+    } finally {
+      if (screen) await act(async () => screen.unmount());
+      jest.useRealTimers();
+    }
+  },
+);

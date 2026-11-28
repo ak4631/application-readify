@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
+import { invalidateReads } from '../lib/readCache';
 import { supabase } from '../lib/supabase';
 
 export function useServiceCatalog() {
@@ -46,6 +47,9 @@ export function useServiceCatalog() {
     enabled: (id: string) => services[id] === true,
     loading,
     error: catalogError,
-    retry: () => setAttempt(value => value + 1),
+    retry: () => {
+      invalidateReads();
+      setAttempt(value => value + 1);
+    },
   };
 }

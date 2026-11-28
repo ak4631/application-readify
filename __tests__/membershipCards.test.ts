@@ -28,3 +28,12 @@ test('shows future memberships as scheduled and never reactivates cancelled card
     ),
   ).toBe('CANCELLED');
 });
+
+test('never shows a scheduled QR for a server-expired card', () => {
+  expect(
+    membershipCardStatus(
+      { ...card, status: 'EXPIRED' },
+      new Date('2029-12-31T10:00:00Z'),
+    ),
+  ).toBe('EXPIRED');
+});

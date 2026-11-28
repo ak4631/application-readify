@@ -1,5 +1,5 @@
 import Text from '../components/BrandText';
-import React, { useCallback, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from '@react-navigation/native';
+import { useForegroundPolling } from '../hooks/useForegroundPolling';
 import Icon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
 import PushNotificationSettings from '../components/PushNotificationSettings';
@@ -35,37 +35,69 @@ export default function NotificationsScreen() {
   const styles = useStyles(createStyles);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const nextPage = useRef(1);
+  const moreBusy = useRef(false);
   const [error, setError] = useState('');
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      const load = async () => {
-        const result = await supabase
-          .from('customer_notifications')
-          .select(
-            'id,title,body,read_at,created_at,image_url,vendor_id,service_category,destination_url',
-          )
-          .order('created_at', { ascending: false })
-          .limit(100);
-        if (!active) return;
-        if (result.error)
-          setError(
-            'Could not load notifications. Reopen this screen to retry.',
-          );
-        else {
-          setNotifications(result.data ?? []);
-          setError('');
-        }
-        setLoading(false);
-      };
-      load();
-      const timer = setInterval(load, 30000);
-      return () => {
-        active = false;
-        clearInterval(timer);
-      };
-    }, []),
-  );
+  useForegroundPolling(async isCurrent => {
+    const result = await supabase
+      .from('customer_notifications')
+      .select(
+        'id,title,body,read_at,created_at,image_url,vendor_id,service_category,destination_url',
+      )
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(30);
+    if (!isCurrent()) return;
+    if (result.error)
+      setError('Could not load notifications. Reopen this screen to retry.');
+    else {
+      setNotifications(current =>
+        [
+          ...new Map(
+            [...current, ...(result.data ?? [])].map(row => [row.id, row]),
+          ).values(),
+        ].sort(
+          (a, b) =>
+            b.created_at.localeCompare(a.created_at) ||
+            b.id.localeCompare(a.id),
+        ),
+      );
+      if (nextPage.current === 1) setHasMore((result.data?.length ?? 0) === 30);
+      setError('');
+    }
+    setLoading(false);
+  }, 30000);
+  const loadMore = async () => {
+    if (moreBusy.current) return;
+    moreBusy.current = true;
+    setLoadingMore(true);
+    try {
+      const result = await supabase
+        .from('customer_notifications')
+        .select(
+          'id,title,body,read_at,created_at,image_url,vendor_id,service_category,destination_url',
+        )
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(30)
+        .offset(nextPage.current * 30);
+      if (result.error) throw result.error;
+      nextPage.current += 1;
+      setNotifications(current => [
+        ...new Map(
+          [...current, ...(result.data ?? [])].map(row => [row.id, row]),
+        ).values(),
+      ]);
+      setHasMore((result.data?.length ?? 0) === 30);
+    } catch {
+      setError('Could not load older notifications. Please try again.');
+    } finally {
+      moreBusy.current = false;
+      setLoadingMore(false);
+    }
+  };
   async function markRead(id: string) {
     const result = await supabase.rpc('mark_customer_notification_read', {
       p_id: id,
@@ -142,6 +174,17 @@ export default function NotificationsScreen() {
             </View>
           </TouchableOpacity>
         ))}
+        {hasMore && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={loadMore}
+            disabled={loadingMore}
+          >
+            <Text style={{ color: colors.primaryText }}>
+              {loadingMore ? 'Loading…' : 'Load older notifications'}
+            </Text>
+          </TouchableOpacity>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

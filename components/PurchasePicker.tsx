@@ -1,5 +1,6 @@
 import Text from './BrandText';
-import React, { useEffect, useMemo, useState } from 'react';
+import { mapLimited } from '../lib/requestQueue';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -8,7 +9,11 @@ import {
   StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import {
+  useFocusEffect,
+  useNavigation,
+  useRoute,
+} from '@react-navigation/native';
 import { useServiceCatalog } from '../hooks/useServiceCatalog';
 import ScreenHeader from './ScreenHeader';
 import DayStepper from './DayStepper';
@@ -124,55 +129,64 @@ export default function PurchasePicker({
     (kind === 'subscription'
       ? options.options.find(slot => slot.seats_available > 0)?.start_time
       : null);
-  useEffect(() => {
-    if (!planId || !categoryEnabled) return;
-    let active = true;
-    setTime(null);
-    Promise.all(
-      dates.map(
-        async value =>
-          [
-            value,
-            await fetchPurchaseOptions(
-              libraryId,
-              planId,
+  useFocusEffect(
+    useCallback(() => {
+      if (!planId || !categoryEnabled) return;
+      let active = true;
+      const controller = new AbortController();
+      setTime(null);
+      const timer = setTimeout(() => {
+        mapLimited(
+          dates,
+          2,
+          controller.signal,
+          async value =>
+            [
               value,
-              kind === 'flex' ? days : undefined,
-              kind === 'flex' ? hours : undefined,
-            ),
-          ] as const,
-      ),
-    )
-      .then(entries => {
-        if (active)
-          setAvailability({
-            key: availabilityKey,
-            byDate: Object.fromEntries(entries),
-            error: '',
+              await fetchPurchaseOptions(
+                libraryId,
+                planId,
+                value,
+                kind === 'flex' ? days : undefined,
+                kind === 'flex' ? hours : undefined,
+                controller.signal,
+              ),
+            ] as const,
+        )
+          .then(entries => {
+            if (active)
+              setAvailability({
+                key: availabilityKey,
+                byDate: Object.fromEntries(entries),
+                error: '',
+              });
+          })
+          .catch(() => {
+            if (active)
+              setAvailability({
+                key: availabilityKey,
+                byDate: {},
+                error:
+                  'Could not check available start dates. Please try again.',
+              });
           });
-      })
-      .catch(() => {
-        if (active)
-          setAvailability({
-            key: availabilityKey,
-            byDate: {},
-            error: 'Could not check available start dates. Please try again.',
-          });
-      });
-    return () => {
-      active = false;
-    };
-  }, [
-    libraryId,
-    planId,
-    days,
-    hours,
-    kind,
-    retry,
-    categoryEnabled,
-    dates,
-    availabilityKey,
-  ]);
+      }, 200);
+      return () => {
+        active = false;
+        clearTimeout(timer);
+        controller.abort();
+      };
+    }, [
+      libraryId,
+      planId,
+      days,
+      hours,
+      kind,
+      categoryEnabled,
+      dates,
+      availabilityKey,
+    ]),
+  );
   const availabilityError = error || currentAvailability?.error || '';
   const selected = options.options.find(
     slot => slot.start_time === selectedTime && slot.seats_available > 0,
