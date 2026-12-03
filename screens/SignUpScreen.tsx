@@ -15,7 +15,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from '../components/AppIcon';
 import { supabase } from '../lib/supabase';
-import { ensureProfile } from '../lib/profile';
 import { useTheme } from '../context/ThemeContext';
 import { useStyles } from '../hooks/useStyles';
 import { Radius } from '../constants/radius';
@@ -58,7 +57,7 @@ export default function SignUpScreen() {
     }
 
     setLoading(true);
-    const { data, error } = await supabase.auth.signUp({
+    const { error } = await supabase.auth.signUp({
       email: trimmedEmail,
       password,
       options: { data: { full_name: trimmedName } },
@@ -70,20 +69,10 @@ export default function SignUpScreen() {
       return;
     }
 
-    if (data.user && data.session) {
-      try {
-        await ensureProfile(data.user.id, trimmedName);
-      } catch (profileError: any) {
-        console.error('Failed to create profile:', profileError);
-      }
-      setLoading(false);
-      return;
-    }
-
     setLoading(false);
     Alert.alert(
       'Check your email',
-      'We sent you a confirmation link. Please verify your email, then log in.',
+      'If this address can be registered, a confirmation link will arrive shortly. Existing accounts can log in or reset their password.',
       [{ text: 'OK', onPress: () => navigation.navigate('Login') }],
     );
   };

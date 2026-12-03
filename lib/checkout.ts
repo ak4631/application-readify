@@ -53,6 +53,7 @@ export async function customerRequest<T>(
     throw new Error('Checkout is not configured. Please contact support.');
   const { data } = await supabase.auth.getSession();
   if (!data.session) throw new Error('Please sign in again.');
+  const accessToken = data.session.access_token;
   const baseUrl = API_BASE_URL.replace(/\/$/, '');
   const load = async () => {
     const { response, data: result } = await requestJson(
@@ -60,7 +61,7 @@ export async function customerRequest<T>(
       {
         method,
         headers: {
-          Authorization: `Bearer ${data.session.access_token}`,
+          Authorization: `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),

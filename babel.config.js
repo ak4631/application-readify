@@ -11,8 +11,6 @@ module.exports = api => ({
             safe: false,
             allowUndefined: true,
             allowlist: [
-              'SUPABASE_URL',
-              'SUPABASE_PUBLISHABLE_KEY',
               'LOCATIONIQ_PUBLIC_KEY',
               'API_BASE_URL',
             ],

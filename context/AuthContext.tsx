@@ -5,7 +5,7 @@ import React, {
   useState,
   type PropsWithChildren,
 } from 'react';
-import type { Session } from '@supabase/supabase-js';
+import type { CustomerSession as Session } from '../lib/customer-auth-client';
 import { supabase } from '../lib/supabase';
 import { invalidateReads } from '../lib/readCache';
 
@@ -81,7 +81,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     invalidateReads();
     setProfile(null);
     if (userId) {
-      // Defer API work until after the Supabase auth notification completes.
+      // Defer profile work until after the authentication state update.
       Promise.resolve(
         supabase
           .from('profiles')

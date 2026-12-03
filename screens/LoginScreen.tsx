@@ -125,6 +125,28 @@ export default function LoginScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            disabled={loading}
+            onPress={async () => {
+              if (!EMAIL_REGEX.test(email.trim())) {
+                Alert.alert('Invalid email', 'Enter your email address first.');
+                return;
+              }
+              setLoading(true);
+              const { error } = await supabase.auth.resendConfirmation(
+                email.trim(),
+              );
+              setLoading(false);
+              Alert.alert(
+                error ? 'Could not send email' : 'Check your email',
+                error?.message ??
+                  'If your account needs confirmation, a new link will arrive shortly.',
+              );
+            }}
+          >
+            <Text style={styles.forgotPassword}>Resend confirmation email</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
             onPress={() => navigation.navigate('SignUp')}
             disabled={loading}
           >

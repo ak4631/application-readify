@@ -36,7 +36,7 @@ type Query = {
 };
 
 // Matches the small query interface used by this app. Only the backend's
-// allowlisted views and functions are available; auth still uses Supabase.
+// allowlisted views and functions are available; auth uses the same backend.
 export function createBackendDataClient(
   getToken: () => Promise<string | null>,
 ) {

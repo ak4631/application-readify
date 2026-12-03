@@ -52,10 +52,10 @@ export default function OtpVerificationScreen() {
     }
 
     setLoading(true);
-    const { error: verifyError } = await supabase.auth.verifyOtp({
+    const { error: verifyError } = await supabase.auth.resetPassword({
       email,
-      token: otp.trim(),
-      type: 'recovery',
+      code: otp.trim(),
+      password: newPassword,
     });
 
     if (verifyError) {
@@ -64,15 +64,7 @@ export default function OtpVerificationScreen() {
       return;
     }
 
-    const { error: updateError } = await supabase.auth.updateUser({
-      password: newPassword,
-    });
     setLoading(false);
-
-    if (updateError) {
-      Alert.alert('Could not update password', updateError.message);
-      return;
-    }
 
     Alert.alert(
       'Password updated',
